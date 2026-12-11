@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { ParticipantMedia } from '../../types'
 import { useRoomExplodingKiwi, type KiwiCard, type KiwiCardType, type KiwiExpansion } from '../../hooks/useRoomExplodingKiwi'
 import { getKiwiCombo, getKiwiPlayTarget, isKiwiImmediate, kiwiCards, kiwiCardTypes } from '../../games/kiwiCards'
+import { kiwiPromptOwner } from '../../games/kiwiPrompts'
 import { Icon } from '../ui/Icon'
 import { arrangeSeats, GameError, GameHud, GameModal, GameSeat } from './GameTable'
 import './ExplodingKiwiStage.css'
@@ -67,7 +68,8 @@ export const ExplodingKiwiStage = ({ game, participants, onExit, onOpenGameHub }
   const peekKey = game.peek.map((card) => card.id).join(':')
   const revealId = game.peekId || peekKey
   const promptKey = prompt ? `${game.state.gameId}:${prompt.kind}:${prompt.actorIdentity}:${prompt.targetIdentity}:${prompt.queue.join(',')}:${revealId}` : ''
-  const ownsPrompt = Boolean(prompt && (prompt.kind === 'favor' ? prompt.targetIdentity === myIdentity : prompt.kind === 'give' ? prompt.queue[0] === myIdentity : prompt.actorIdentity === myIdentity))
+  const promptOwner = prompt && kiwiPromptOwner(prompt)
+  const ownsPrompt = Boolean(promptOwner && promptOwner === myIdentity)
   const defenseKey = game.isPendingDefense ? `defense:${myPlayer?.explosionCard?.id}:${game.state.pendingDefenseType}` : ''
   const showDefense = Boolean(defenseKey && dismissedPrompt !== defenseKey)
   const showPrompt = Boolean(ownsPrompt && dismissedPrompt !== promptKey)
@@ -77,7 +79,7 @@ export const ExplodingKiwiStage = ({ game, participants, onExit, onOpenGameHub }
   const deadPlayers = game.state.players.filter((player) => !player.alive)
   const activeCardTypes = [...new Set([...baseCards, ...expansions.flatMap((expansion) => expansionCards[expansion])])]
   const namedChoices = selectedCards.length === 5 ? [...new Set(game.state.discard.map((card) => card.type))] : kiwiCardTypes
-  const pending = Boolean(game.state.pendingAction || game.state.pendingDefenseIdentity || prompt)
+  const pending = Boolean(game.state.pendingAction || game.state.pendingDefenseIdentity || game.state.pendingFavor || prompt)
   const canDraw = game.isMyTurn && !pending && game.state.phase === 'playing' && Boolean(myPlayer?.alive)
   const singlePlayable = selectedCard && (myPlayer?.blind || !['leaf-helmet', 'kiwi-burst', 'imploding', 'zombie', 'streaking', 'nope'].includes(selectedCard.type) && !selectedCard.type.startsWith('kiwi-cat-') && selectedCard.type !== 'feral-kiwi')
   const validCombo = getKiwiCombo(selectedCards, game.state.expansions.includes('zombie'))
@@ -132,7 +134,13 @@ export const ExplodingKiwiStage = ({ game, participants, onExit, onOpenGameHub }
     </button>
   }
   const positionControl = (value: number, onChange: (value: number) => void, label = 'Onde devolver ao monte?') => <label className="kiwi-position"><strong>{label}</strong><span>{value === game.state.deckCount ? 'No topo · próxima compra' : value === 0 ? 'No fundo do monte' : `${game.state.deckCount - value} carta(s) antes dela`}</span><input aria-label={label} max={game.state.deckCount} min={0} onChange={(event) => onChange(Number(event.currentTarget.value))} type="range" value={Math.min(value, game.state.deckCount)} /><small><span>Fundo</span><span>Topo</span></small></label>
-  const pendingOwner = game.state.pendingDefenseIdentity || (prompt?.kind === 'favor' ? prompt.targetIdentity : prompt?.kind === 'give' ? prompt.queue[0] : prompt?.actorIdentity)
+  const pendingOwner = game.state.pendingDefenseIdentity || promptOwner || game.state.pendingFavor?.toIdentity
+  const turnLabel = game.state.phase === 'finished'
+    ? `${actorName(game.state.winnerIdentity)} venceu`
+    : pendingOwner ? pendingOwner === myIdentity ? 'Sua decisão' : `Aguardando ${actorName(pendingOwner)}`
+    : game.state.pendingAction ? 'Aguardando reações'
+    : canDraw ? `Sua vez${game.state.turnsRemaining > 1 ? ` · ${game.state.turnsRemaining} turnos` : ''}`
+    : `Vez de ${currentPlayer?.name ?? '…'}`
 
   return <section aria-label="Exploding Kiwi" className={`kiwi-stage ${game.state.phase === 'lobby' ? 'kiwi-stage--lobby' : 'game-match'}`} ref={motionRef}>
     <GameHud onExit={onExit} onOpenGameHub={onOpenGameHub} subtitle={game.state.phase === 'lobby' ? '2–5 jogadores' : `${game.state.players.filter((player) => player.alive).length} na mesa`} title="Exploding Kiwi">
@@ -149,8 +157,8 @@ export const ExplodingKiwiStage = ({ game, participants, onExit, onOpenGameHub }
     </div> : <>
       <div className="game-arena kiwi-arena">
         <div className="game-table-felt" />
-        <div aria-live="polite" className={`kiwi-turn ${game.isMyTurn ? 'is-yours' : ''}`}><i />{game.state.phase === 'finished' ? `${actorName(game.state.winnerIdentity)} venceu` : game.isMyTurn ? `Sua vez${game.state.turnsRemaining > 1 ? ` · ${game.state.turnsRemaining} turnos` : ''}` : `Vez de ${currentPlayer?.name ?? '…'}`}</div>
-        {seats.map((player, index) => <GameSeat active={player.identity === game.state.currentPlayerIdentity && game.state.phase === 'playing'} avatar={participants.find((person) => person.id === player.identity)?.avatarDataUrl} cards={player.handCount} eliminated={!player.alive} index={index} key={player.identity} local={player.identity === myIdentity} name={player.name} status={player.blind ? 'Amaldiçoado' : player.tower ? 'Torre do Poder' : !player.alive ? 'Eliminado' : undefined} total={seats.length} />)}
+        <div className={`kiwi-turn ${canDraw || pendingOwner === myIdentity ? 'is-yours' : ''}`}><i />{turnLabel}</div>
+        {seats.map((player, index) => <GameSeat active={player.identity === (pendingOwner || (!pending ? game.state.currentPlayerIdentity : '')) && game.state.phase === 'playing'} avatar={participants.find((person) => person.id === player.identity)?.avatarDataUrl} cards={player.handCount} eliminated={!player.alive} index={index} key={player.identity} local={player.identity === myIdentity} name={player.name} status={player.blind ? 'Amaldiçoado' : player.tower ? 'Torre do Poder' : !player.alive ? 'Eliminado' : undefined} total={seats.length} />)}
         <div className="kiwi-piles">
           <button aria-label={`Comprar uma carta. ${game.state.deckCount} no monte`} className="kiwi-pile kiwi-pile--deck" disabled={!canDraw} onClick={game.draw} type="button"><KiwiCardFace hidden type="kiwi-cat-d" /><span>Comprar <b>{game.state.deckCount}</b></span></button>
           <button aria-label={`Ver descarte, ${game.state.discard.length} cartas`} className="kiwi-pile kiwi-pile--discard" data-game-card={game.state.discard.at(-1)?.id} onClick={() => setModal('discard')} type="button">{game.state.discard.at(-1) ? <KiwiCardFace type={game.state.discard.at(-1)!.type} /> : <span className="kiwi-empty-pile"><Icon name="eye" />Descarte vazio</span>}<span>Descarte <b>{game.state.discard.length}</b><Icon name="eye" /></span></button>

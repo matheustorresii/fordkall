@@ -51,6 +51,10 @@ import { ChatPanel } from '../Chat/ChatPanel'
 import { useRoomGameParticipation } from '../../hooks/useRoomGameParticipation'
 import { GameParticipationContext } from '../Games/GameParticipationContext'
 import { GameParticipationPanel } from '../Games/GameParticipationPanel'
+import { RoomGameStage } from '../Games/RoomGameStage'
+import { gameAttention, type HeardGameCues } from '../../games/gameAttention'
+import type { GarticState, ImpostorState } from '../../games/partyGames'
+import { roomGameIsPaused } from '../../hooks/useGameRecovery'
 import type { GameKind } from '../../games/gameParticipation'
 import { MusicPanel } from '../Music/MusicPanel'
 import { ParticipantAudioLayer } from '../Participants/ParticipantAudioLayer'
@@ -218,10 +222,7 @@ export const CallScreen = ({
   const odinGame = useRoomOdin(room, gameParticipation)
   const codenamesGame = useRoomCodenames(room, gameParticipation)
   const garticGame = useRoomPartyGame(room, 'gartic', gameParticipation)
-  const sketch = useRoomSketch(
-    room,
-    garticGame.state as import('../../games/partyGames').GarticState,
-  )
+  const sketch = useRoomSketch(room, garticGame.state as GarticState)
   const impostorGame = useRoomPartyGame(room, 'impostor', gameParticipation)
   const music = useRoomMusic(room)
   const { deafened, toggleDeafen } = useDeafenControl()
@@ -245,6 +246,8 @@ export const CallScreen = ({
   const [chatOpen, setChatOpen] = useState(false)
   const [musicOpen, setMusicOpen] = useState(false)
   const [gamesOpen, setGamesOpen] = useState(false)
+  const [gameCamerasVisible, setGameCamerasVisible] = useState(true)
+  const heardGameCues = useRef<HeardGameCues>(new Map())
   const [gameParticipationOpen, setGameParticipationOpen] = useState(false)
   const pendingGameStart = useRef<{
     kind: GameKind
@@ -712,21 +715,19 @@ export const CallScreen = ({
     resetOtherGames(pending.kind)
     pending.start()
   }, [gameParticipation.state.revision, gameParticipation.error])
-  const selectedGameState =
-    gameMode === 'hub'
-      ? null
-      : {
-          ito: itoGame.state,
-          kiwi: explodingKiwi.state,
-          truco: trucoGame.state,
-          mind: mindGame.state,
-          poker: pokerGame.state,
-          coup: coupGame.state,
-          odin: odinGame.state,
-          codenames: codenamesGame.state,
-          gartic: garticGame.state,
-          impostor: impostorGame.state,
-        }[gameMode]
+  const gameStates = {
+    ito: itoGame.state,
+    kiwi: explodingKiwi.state,
+    truco: trucoGame.state,
+    mind: mindGame.state,
+    poker: pokerGame.state,
+    coup: coupGame.state,
+    odin: odinGame.state,
+    codenames: codenamesGame.state,
+    gartic: garticGame.state as GarticState,
+    impostor: impostorGame.state as ImpostorState,
+  }
+  const selectedGameState = gameMode === 'hub' ? null : gameStates[gameMode]
   const gameParticipationUi =
     gameMode === 'hub'
       ? null
@@ -746,6 +747,17 @@ export const CallScreen = ({
           ),
           open: () => setGameParticipationOpen(true),
         }
+  let attention = gamesOpen && gameMode !== 'hub'
+    ? gameAttention(
+        gameMode,
+        gameStates,
+        gameParticipationUi?.participating ? room.localParticipant.identity : '',
+        codenamesGame.key.length === 25,
+      )
+    : null
+  if (gameMode !== 'hub' && attention && (status !== 'connected' || roomGameIsPaused(room, gameMode))) {
+    attention = { scope: attention.scope, tone: 'quiet', title: 'Partida pausada', detail: 'Aguardando reconexão.' }
+  }
 
   return (
     <main
@@ -913,172 +925,186 @@ export const CallScreen = ({
       {gamesOpen && <GameRecoveryStatus room={room} />}
 
       <GameParticipationContext.Provider value={gameParticipationUi}>
-        <div className="call-workspace"><Suspense fallback={<div className="game-loading" role="status">Abrindo mesa…</div>}>
-          {gamesOpen ? (
-            gameMode === 'hub' ? (
-              <RoomGamesHub
-                odinActive={Boolean(odinGame.state.gameId)}
-                odinPlayers={odinGame.state.players.filter(p => !p.away).length}
-                onSelectOdin={() => setGameMode('odin')}
-                itoActive={Boolean(itoGame.state.gameId)}
-                itoPlayers={itoGame.state.players.length}
-                kiwiActive={Boolean(explodingKiwi.state.gameId)}
-                kiwiPlayers={
-                  explodingKiwi.state.players.filter((player) => player.alive)
-                    .length
-                }
-                trucoActive={Boolean(trucoGame.state.gameId)}
-                trucoPlayers={trucoGame.state.players.length}
-                mindActive={Boolean(mindGame.state.gameId)}
-                mindPlayers={mindGame.state.players.length}
-                pokerActive={Boolean(pokerGame.state.gameId)}
-                pokerPlayers={pokerGame.state.players.length}
-                coupActive={Boolean(coupGame.state.gameId)}
-                coupPlayers={
-                  coupGame.state.players.filter((p) => p.influence).length
-                }
-                codenamesActive={Boolean(codenamesGame.state.gameId)}
-                codenamesPlayers={
-                  codenamesGame.state.players.filter((p) => p.team).length
-                }
-                garticActive={Boolean(garticGame.state.gameId)}
-                garticPlayers={garticGame.state.players.length}
-                impostorActive={Boolean(impostorGame.state.gameId)}
-                impostorPlayers={impostorGame.state.players.length}
-                onSelectGartic={() => setGameMode('gartic')}
-                onSelectImpostor={() => setGameMode('impostor')}
-                onExit={() => setGamesOpen(false)}
-                onSelectIto={() => setGameMode('ito')}
-                onSelectKiwi={() => setGameMode('kiwi')}
-                onSelectTruco={() => setGameMode('truco')}
-                onSelectMind={() => setGameMode('mind')}
-                onSelectPoker={() => setGameMode('poker')}
-                onSelectCoup={() => setGameMode('coup')}
-                onSelectCodenames={() => setGameMode('codenames')}
-              />
-            ) : gameMode === 'odin' ? (
-              <OdinStage
-                game={{ ...odinGame, start: (settings) => startGame('odin', () => odinGame.start(settings)) }}
-                participants={snapshot.participantMedia}
-                onExit={() => setGamesOpen(false)}
-                onOpenGameHub={() => setGameMode('hub')}
-              />
-            ) : gameMode === 'gartic' ? (
-              <Suspense
-                fallback={
-                  <div className="game-loading" role="status">
-                    Abrindo Gartic Kiwi…
-                  </div>
-                }
-              >
-                <GarticStage
-                  sketch={sketch}
-                  game={{
-                    ...garticGame,
-                    start: (settings) =>
-                      startGame('gartic', () => garticGame.start(settings)),
-                  }}
-                  participants={snapshot.participantMedia}
-                  onExit={() => setGamesOpen(false)}
-                  onOpenGameHub={() => setGameMode('hub')}
-                />
+        <div className="call-workspace">
+          {gamesOpen && (
+            <RoomGameStage
+              active={active}
+              activeSpeakerIds={snapshot.activeSpeakerIds}
+              attention={attention}
+              camerasVisible={gameCamerasVisible}
+              heardCues={heardGameCues.current}
+              kind={gameMode}
+              onCameraVisibilityChange={() => setGameCamerasVisible((visible) => !visible)}
+              onParticipantMenu={openParticipantMenu}
+              participants={snapshot.participantMedia}
+            >
+              <Suspense fallback={<div className="game-loading" role="status">Abrindo mesa…</div>}>
+                {gameMode === 'hub' ? (
+                  <RoomGamesHub
+                    odinActive={Boolean(odinGame.state.gameId)}
+                    odinPlayers={odinGame.state.players.filter(p => !p.away).length}
+                    onSelectOdin={() => setGameMode('odin')}
+                    itoActive={Boolean(itoGame.state.gameId)}
+                    itoPlayers={itoGame.state.players.length}
+                    kiwiActive={Boolean(explodingKiwi.state.gameId)}
+                    kiwiPlayers={
+                      explodingKiwi.state.players.filter((player) => player.alive)
+                        .length
+                    }
+                    trucoActive={Boolean(trucoGame.state.gameId)}
+                    trucoPlayers={trucoGame.state.players.length}
+                    mindActive={Boolean(mindGame.state.gameId)}
+                    mindPlayers={mindGame.state.players.length}
+                    pokerActive={Boolean(pokerGame.state.gameId)}
+                    pokerPlayers={pokerGame.state.players.length}
+                    coupActive={Boolean(coupGame.state.gameId)}
+                    coupPlayers={
+                      coupGame.state.players.filter((p) => p.influence).length
+                    }
+                    codenamesActive={Boolean(codenamesGame.state.gameId)}
+                    codenamesPlayers={
+                      codenamesGame.state.players.filter((p) => p.team).length
+                    }
+                    garticActive={Boolean(garticGame.state.gameId)}
+                    garticPlayers={garticGame.state.players.length}
+                    impostorActive={Boolean(impostorGame.state.gameId)}
+                    impostorPlayers={impostorGame.state.players.length}
+                    onSelectGartic={() => setGameMode('gartic')}
+                    onSelectImpostor={() => setGameMode('impostor')}
+                    onExit={() => setGamesOpen(false)}
+                    onSelectIto={() => setGameMode('ito')}
+                    onSelectKiwi={() => setGameMode('kiwi')}
+                    onSelectTruco={() => setGameMode('truco')}
+                    onSelectMind={() => setGameMode('mind')}
+                    onSelectPoker={() => setGameMode('poker')}
+                    onSelectCoup={() => setGameMode('coup')}
+                    onSelectCodenames={() => setGameMode('codenames')}
+                  />
+                ) : gameMode === 'odin' ? (
+                  <OdinStage
+                    game={{ ...odinGame, start: (settings) => startGame('odin', () => odinGame.start(settings)) }}
+                    participants={snapshot.participantMedia}
+                    onExit={() => setGamesOpen(false)}
+                    onOpenGameHub={() => setGameMode('hub')}
+                  />
+                ) : gameMode === 'gartic' ? (
+                  <Suspense
+                    fallback={
+                      <div className="game-loading" role="status">
+                        Abrindo Gartic Kiwi…
+                      </div>
+                    }
+                  >
+                    <GarticStage
+                      sketch={sketch}
+                      game={{
+                        ...garticGame,
+                        start: (settings) =>
+                          startGame('gartic', () => garticGame.start(settings)),
+                      }}
+                      participants={snapshot.participantMedia}
+                      onExit={() => setGamesOpen(false)}
+                      onOpenGameHub={() => setGameMode('hub')}
+                    />
+                  </Suspense>
+                ) : gameMode === 'impostor' ? (
+                  <Suspense
+                    fallback={
+                      <div className="game-loading" role="status">
+                        Abrindo Impostor…
+                      </div>
+                    }
+                  >
+                    <ImpostorStage
+                      game={{
+                        ...impostorGame,
+                        start: (settings) =>
+                          startGame('impostor', () => impostorGame.start(settings)),
+                      }}
+                      participants={snapshot.participantMedia}
+                      onExit={() => setGamesOpen(false)}
+                      onOpenGameHub={() => setGameMode('hub')}
+                    />
+                  </Suspense>
+                ) : gameMode === 'codenames' ? (
+                  <CodenamesStage
+                    game={{
+                      ...codenamesGame,
+                      start: (...args) =>
+                        startGame('codenames', () => codenamesGame.start(...args)),
+                    }}
+                    onExit={() => setGamesOpen(false)}
+                    onOpenGameHub={() => setGameMode('hub')}
+                    participants={snapshot.participantMedia}
+                  />
+                ) : gameMode === 'coup' ? (
+                  <CoupStage
+                    game={{
+                      ...coupGame,
+                      start: (...args) =>
+                        startGame('coup', () => coupGame.start(...args)),
+                    }}
+                    onExit={() => setGamesOpen(false)}
+                    onOpenGameHub={() => setGameMode('hub')}
+                    participants={snapshot.participantMedia}
+                  />
+                ) : gameMode === 'poker' ? (
+                  <PokerStage
+                    game={{
+                      ...pokerGame,
+                      start: (...args) =>
+                        startGame('poker', () => pokerGame.start(...args)),
+                    }}
+                    onExit={() => setGamesOpen(false)}
+                    onOpenGameHub={() => setGameMode('hub')}
+                    participants={snapshot.participantMedia}
+                  />
+                ) : gameMode === 'kiwi' ? (
+                  <ExplodingKiwiStage
+                    game={{
+                      ...explodingKiwi,
+                      start: (...args) =>
+                        startGame('kiwi', () => explodingKiwi.start(...args)),
+                    }}
+                    onExit={() => setGamesOpen(false)}
+                    onOpenGameHub={() => setGameMode('hub')}
+                    participants={snapshot.participantMedia}
+                  />
+                ) : gameMode === 'truco' ? (
+                  <TrucoMineiroStage
+                    game={{
+                      ...trucoGame,
+                      start: () => startGame('truco', () => trucoGame.start()),
+                    }}
+                    onExit={() => setGamesOpen(false)}
+                    onOpenGameHub={() => setGameMode('hub')}
+                    participants={snapshot.participantMedia}
+                  />
+                ) : gameMode === 'mind' ? (
+                  <TheMindStage
+                    game={{
+                      ...mindGame,
+                      start: () => startGame('mind', () => mindGame.start()),
+                    }}
+                    onExit={() => setGamesOpen(false)}
+                    onOpenGameHub={() => setGameMode('hub')}
+                    participants={snapshot.participantMedia}
+                  />
+                ) : (
+                  <ItoGameStage
+                    game={{
+                      ...itoGame,
+                      start: (...args) =>
+                        startGame('ito', () => itoGame.start(...args)),
+                    }}
+                    onExit={() => setGamesOpen(false)}
+                    onOpenGameHub={() => setGameMode('hub')}
+                    participants={snapshot.participantMedia}
+                  />
+                )}
               </Suspense>
-            ) : gameMode === 'impostor' ? (
-              <Suspense
-                fallback={
-                  <div className="game-loading" role="status">
-                    Abrindo Impostor…
-                  </div>
-                }
-              >
-                <ImpostorStage
-                  game={{
-                    ...impostorGame,
-                    start: (settings) =>
-                      startGame('impostor', () => impostorGame.start(settings)),
-                  }}
-                  participants={snapshot.participantMedia}
-                  onExit={() => setGamesOpen(false)}
-                  onOpenGameHub={() => setGameMode('hub')}
-                />
-              </Suspense>
-            ) : gameMode === 'codenames' ? (
-              <CodenamesStage
-                game={{
-                  ...codenamesGame,
-                  start: (...args) =>
-                    startGame('codenames', () => codenamesGame.start(...args)),
-                }}
-                onExit={() => setGamesOpen(false)}
-                onOpenGameHub={() => setGameMode('hub')}
-                participants={snapshot.participantMedia}
-              />
-            ) : gameMode === 'coup' ? (
-              <CoupStage
-                game={{
-                  ...coupGame,
-                  start: (...args) =>
-                    startGame('coup', () => coupGame.start(...args)),
-                }}
-                onExit={() => setGamesOpen(false)}
-                onOpenGameHub={() => setGameMode('hub')}
-                participants={snapshot.participantMedia}
-              />
-            ) : gameMode === 'poker' ? (
-              <PokerStage
-                game={{
-                  ...pokerGame,
-                  start: (...args) =>
-                    startGame('poker', () => pokerGame.start(...args)),
-                }}
-                onExit={() => setGamesOpen(false)}
-                onOpenGameHub={() => setGameMode('hub')}
-                participants={snapshot.participantMedia}
-              />
-            ) : gameMode === 'kiwi' ? (
-              <ExplodingKiwiStage
-                game={{
-                  ...explodingKiwi,
-                  start: (...args) =>
-                    startGame('kiwi', () => explodingKiwi.start(...args)),
-                }}
-                onExit={() => setGamesOpen(false)}
-                onOpenGameHub={() => setGameMode('hub')}
-                participants={snapshot.participantMedia}
-              />
-            ) : gameMode === 'truco' ? (
-              <TrucoMineiroStage
-                game={{
-                  ...trucoGame,
-                  start: () => startGame('truco', () => trucoGame.start()),
-                }}
-                onExit={() => setGamesOpen(false)}
-                onOpenGameHub={() => setGameMode('hub')}
-                participants={snapshot.participantMedia}
-              />
-            ) : gameMode === 'mind' ? (
-              <TheMindStage
-                game={{
-                  ...mindGame,
-                  start: () => startGame('mind', () => mindGame.start()),
-                }}
-                onExit={() => setGamesOpen(false)}
-                onOpenGameHub={() => setGameMode('hub')}
-                participants={snapshot.participantMedia}
-              />
-            ) : (
-              <ItoGameStage
-                game={{
-                  ...itoGame,
-                  start: (...args) =>
-                    startGame('ito', () => itoGame.start(...args)),
-                }}
-                onExit={() => setGamesOpen(false)}
-                onOpenGameHub={() => setGameMode('hub')}
-                participants={snapshot.participantMedia}
-              />
-            )
-          ) : null}
+            </RoomGameStage>
+          )}
           <div className="call-media-layer" hidden={gamesOpen}>
             <ScreenShareStage
               activeSpeakerIds={snapshot.activeSpeakerIds}
@@ -1088,9 +1114,10 @@ export const CallScreen = ({
               onParticipantMenu={openParticipantMenu}
               participants={snapshot.participantMedia}
               screenOutputId={devices.preferences.screenOutputId}
+              visible={!gamesOpen}
             />
           </div>
-        </Suspense></div>
+        </div>
 
         {gamesOpen &&
           gameParticipationOpen &&

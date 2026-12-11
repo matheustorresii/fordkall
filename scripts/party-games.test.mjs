@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   createImpostor,
+  closeImpostorVoting,
+  cleanWord,
   moveImpostor,
   syncImpostor,
   defaultImpostorSettings,
@@ -15,6 +17,7 @@ import {
   readGarticSettings,
   readImpostorSettings,
 } from '../src/games/partyGames.ts'
+import { WORD_PAIRS } from '../src/games/impostorWords.ts'
 const players = Array.from({ length: 5 }, (_, i) => ({
   identity: `p${i}`,
   name: `Jogador ${i}`,
@@ -64,6 +67,42 @@ test('ballots stay private until all players vote, then reveal the full tally', 
   assert.equal(e.state.result.caught, true)
   assert.equal(e.state.result.counts[e.impostor], 5)
   assert.ok(parseImpostorState(e.state))
+})
+test('a vote can finish with absent voters and the next round uses the newly chosen settings', () => {
+  let e = createImpostor('p0', players, defaultImpostorSettings)
+  assert.throws(() => closeImpostorVoting(e), /terminou/)
+  for (const who of ['p0', 'p1', 'p2']) e = moveImpostor(e, who, { type: 'request-vote' })
+  assert.throws(() => closeImpostorVoting(e), /não há votos/)
+  e = moveImpostor(e, 'p0', { type: 'vote', target: e.impostor })
+  const closed = closeImpostorVoting(e)
+  assert.equal(e.state.phase, 'vote')
+  assert.equal(closed.state.phase, 'result')
+  assert.equal(closed.state.result.counts[e.impostor], 1)
+  assert.ok(parseImpostorState(closed.state))
+  const next = createImpostor('p0', players, { ...defaultImpostorSettings, mode: 'impostor', theme: 'Games' })
+  assert.notEqual(next.state.gameId, closed.state.gameId)
+  assert.equal(next.state.phase, 'talk')
+  assert.equal(next.state.theme, 'Games')
+  assert.equal(next.secrets[next.impostor].word, 'IMPOSTOR')
+  assert.deepEqual(next.state.voted, [])
+})
+test('Impostor themes supply distinct, valid related pairs and preserve custom pairs', () => {
+  const seen = new Set()
+  for (const [theme, pool] of Object.entries(WORD_PAIRS)) {
+    assert.ok(pool.length >= 25, theme)
+    for (const pair of pool) {
+      const words = pair.map(cleanWord).sort()
+      const key = words.join('|')
+      assert.ok(words[0] && words[1] && words[0] !== words[1], pair.join(' / '))
+      assert.ok(pair.every((word) => word.length <= 60), pair.join(' / '))
+      assert.ok(!seen.has(key), pair.join(' / '))
+      seen.add(key)
+    }
+    const e = createImpostor('p0', players, { ...defaultImpostorSettings, theme })
+    assert.ok(pool.some((pair) => pair.includes(e.word) && pair.includes(e.otherWord)))
+  }
+  assert.ok(seen.size >= 300)
+  assert.throws(() => createImpostor('p0', players, { ...defaultImpostorSettings, customPairs: 'Açaí | Açai' }), /um par/)
 })
 test('a tied vote has no false accused winner; custom word pairs are validated', () => {
   let e = createImpostor('p0', players.slice(0, 4), {

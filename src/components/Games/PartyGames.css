@@ -95,6 +95,51 @@
   min-height: 46px;
   justify-content: center;
 }
+.impostor-setup .party-setup__row > label {
+  min-width: 0;
+}
+.impostor-setup textarea {
+  margin-top: 0;
+  font-size: 16px;
+}
+.impostor-setup small,
+.impostor-setup p {
+  margin: 0;
+  color: #b6c5de;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.impostor-modal .impostor-setup {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.impostor-modal__error {
+  margin: 10px 0 0;
+  color: #ffc5b7;
+  font-size: 13px;
+}
+.impostor-round-controls {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+.impostor-round-controls > button {
+  min-height: 35px;
+  font-size: 12px;
+}
+@media (max-width: 420px) {
+  .impostor-setup .party-setup__row {
+    flex-direction: column;
+  }
+  .impostor-setup select {
+    font-size: 16px;
+  }
+}
 .impostor-emblem {
   width: 64px;
   height: 76px;
@@ -1114,7 +1159,7 @@
 .impostor-stage {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: auto;
 }
 .impostor-stage > .impostor-heading {
   flex-shrink: 0;

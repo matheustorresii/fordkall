@@ -504,7 +504,7 @@ export const SettingsModal = ({
                   <label className="setting-switch">
                     <span>
                       <strong>Efeitos sonoros</strong>
-                      <small>Buzina de entrada, saída, microfone e deafen.</small>
+                      <small>Entrada, saída, microfone, deafen e avisos dos jogos.</small>
                     </span>
                     <input checked={callSoundsEnabled} onChange={(event) => onCallSoundsChange(event.target.checked)} type="checkbox" />
                     <i aria-hidden="true" />

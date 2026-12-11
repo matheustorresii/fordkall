@@ -246,6 +246,7 @@ interface ScreenShareStageProps {
   screenOutputId: string
   galleryLayout: GalleryLayoutMode
   onParticipantMenu: (participantId: string, point: ContextMenuPoint) => void
+  visible?: boolean
 }
 
 export const ScreenShareStage = ({
@@ -256,6 +257,7 @@ export const ScreenShareStage = ({
   screenOutputId,
   galleryLayout,
   onParticipantMenu,
+  visible = true,
 }: ScreenShareStageProps) => {
   const [selectedId, setSelectedId] = useState('')
   const [focus, setFocus] = useState('')
@@ -374,7 +376,7 @@ export const ScreenShareStage = ({
       video.removeEventListener('enterpictureinpicture', handleEnter)
       video.removeEventListener('leavepictureinpicture', handleLeave)
     }
-  }, [selectedLive?.id, focus])
+  }, [selectedLive?.id, focus, visible])
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -484,14 +486,14 @@ export const ScreenShareStage = ({
           onPictureInPicture={() => void togglePictureInPicture()}
           onPopout={togglePopout}
           onWatchingChange={changeWatching}
-          open={controlsOpen && live.id === selectedId}
+          open={visible && controlsOpen && live.id === selectedId}
           point={controlsPoint}
           fullscreenActive={fullscreenActive}
           pipActive={pipActive}
           pipSupported={pipSupported}
           popoutActive={popoutActive}
           portalTarget={
-            fullscreenActive && fullscreenRef.current
+              visible && fullscreenActive && fullscreenRef.current
               ? fullscreenRef.current
               : document.body
           }
@@ -501,6 +503,9 @@ export const ScreenShareStage = ({
       ))}
     </>
   )
+  // Keep external players and screen audio alive without rendering a hidden gallery.
+  if (!visible && !pipActive) return audioLayers
+
   if (!selectedLive || !focus.startsWith('screen:')) {
     return (
       <>
@@ -737,13 +742,15 @@ export const ScreenShareStage = ({
             </div>
           </div>
 
-          <ParticipantGallery
-            activeSpeakerIds={activeSpeakerIds}
-            compact
-            onParticipantMenu={onParticipantMenu}
-            participants={participants}
-            onFocus={(id) => setFocus(id ? `person:${id}` : '')}
-          />
+          {visible && (
+            <ParticipantGallery
+              activeSpeakerIds={activeSpeakerIds}
+              compact
+              onParticipantMenu={onParticipantMenu}
+              participants={participants}
+              onFocus={(id) => setFocus(id ? `person:${id}` : '')}
+            />
+          )}
         </div>
       </section>
     </>

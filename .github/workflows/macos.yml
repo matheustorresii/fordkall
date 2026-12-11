@@ -81,7 +81,7 @@ jobs:
       - name: Test Gartic drawing replication
         run: npm run test:drawing
 
-      - name: Test Gartic and Impostor rules, secrets and votes
+      - name: Test game turn notices, Gartic and Impostor rounds
         run: npm run test:party
 
       - name: Resolve release tag

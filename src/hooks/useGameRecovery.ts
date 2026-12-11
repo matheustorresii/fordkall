@@ -108,22 +108,31 @@ function startHub(room: Room, hub: Hub) {
     hub.stop = undefined
   }
 }
-export function recoverableGameMembers(room: Room, kind?: string) {
-  const connected = [room.localParticipant, ...room.remoteParticipants.values()]
-  if (!recoveryEnabled(room)) return connected
-  const hub = roomRecoveryHub(room),
-    ids = new Set(connected.map((p) => p.identity))
+function roomGameBinding(hub: Hub, kind: string) {
   const names: Record<string, string> = {
     kiwi: 'exploding-kiwi',
     truco: 'truco-mineiro',
     mind: 'the-mind',
   }
+  return [...hub.coordinator.bindings].find(([topic]) =>
+    topic.startsWith(`ford-kall.${names[kind] || kind}.`),
+  )
+}
+
+export function roomGameIsPaused(room: Room, kind: string) {
+  if (!recoveryEnabled(room)) return false
+  const hub = roomRecoveryHub(room)
+  const match = roomGameBinding(hub, kind)
+  return Boolean(match && hub.coordinator.paused(match[0]))
+}
+
+export function recoverableGameMembers(room: Room, kind?: string) {
+  const connected = [room.localParticipant, ...room.remoteParticipants.values()]
+  if (!recoveryEnabled(room)) return connected
+  const hub = roomRecoveryHub(room),
+    ids = new Set(connected.map((p) => p.identity))
   const state = kind
-    ? [...hub.coordinator.bindings]
-        .find(([topic]) =>
-          topic.startsWith(`ford-kall.${names[kind] || kind}.`),
-        )?.[1]
-        .capture().state
+    ? roomGameBinding(hub, kind)?.[1].capture().state
     : undefined
   const eligible = !kind
     ? null

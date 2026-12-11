@@ -10,6 +10,7 @@ import {
   type RoomGameParticipation,
 } from './useRoomGameParticipation'
 import {
+  closeImpostorVoting,
   createGartic,
   createImpostor,
   emptyGarticState,
@@ -35,7 +36,7 @@ type Kind = 'gartic' | 'impostor'
 type State = GarticState | ImpostorState
 type Secret = { word: string; choices?: string[] }
 type Command = {
-  type: 'start' | 'move' | 'reset' | 'sync'
+  type: 'start' | 'move' | 'reset' | 'sync' | 'finish-vote'
   gameId: string
   stepId?: string
   settings?: GarticSettings | ImpostorSettings
@@ -66,6 +67,8 @@ const readCommand = (kind: Kind, v: unknown): Command | null => {
   const c = v as Command
   if (typeof c.gameId !== 'string' || c.gameId.length > 128) return null
   if (c.type === 'reset' || c.type === 'sync')
+    return { type: c.type, gameId: c.gameId }
+  if (c.type === 'finish-vote' && kind === 'impostor' && c.gameId)
     return { type: c.type, gameId: c.gameId }
   if (c.type === 'start') {
     const settings =
@@ -143,6 +146,8 @@ export const useRoomPartyGame = (
           if (error) return error
           if (!members.some((p) => p.identity === sender))
             return 'Você está só assistindo.'
+          if (kind === 'impostor' && current.phase !== 'lobby' && current.phase !== 'result')
+            return 'Encerre a rodada atual antes de começar outra.'
           return save(
             kind === 'gartic'
               ? createGartic(
@@ -162,6 +167,11 @@ export const useRoomPartyGame = (
         if (!old || old.state.gameId !== current.gameId)
           return 'Quem guardava a rodada saiu. Iniciem outra partida.'
         const engine = { ...old, state: current }
+        if (c.type === 'finish-vote') {
+          if (kind !== 'impostor' || gameStartError(kind, sender, participation))
+            return 'Só quem organiza pode encerrar a votação.'
+          return save(closeImpostorVoting(engine as ImpostorEngine))
+        }
         if (c.type === 'sync') {
           if (sender !== room.localParticipant.identity)
             return 'Ação reservada à mesa.'
@@ -248,6 +258,7 @@ export const useRoomPartyGame = (
         move,
       }),
     reset: () => dispatch({ type: 'reset', gameId: state.gameId }),
+    finishVote: () => dispatch({ type: 'finish-vote', gameId: state.gameId }),
   }
 }
 export type PartyGameController = ReturnType<typeof useRoomPartyGame>

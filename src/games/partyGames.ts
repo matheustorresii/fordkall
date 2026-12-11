@@ -1,3 +1,5 @@
+import { GARTIC_DEFAULT_WORDS, WORD_PAIRS, type WordPair } from './impostorWords.ts'
+
 export interface PartyMember {
   identity: string
   name: string
@@ -15,43 +17,9 @@ const randomIndex = (n: number) => {
   crypto.getRandomValues(a)
   return a[0]! % n
 }
-const pick = <T>(items: T[]) => items[randomIndex(items.length)]!
+const pick = <T>(items: readonly T[]) => items[randomIndex(items.length)]!
 const safeText = (v: unknown, max = 100): v is string =>
   typeof v === 'string' && v.length <= max
-export const WORD_PAIRS: Record<string, [string, string][]> = {
-  'Cultura pop': [
-    ['Homem de Ferro', 'Homem-Aranha'],
-    ['Aang', 'Korra'],
-    ['Batman', 'Superman'],
-    ['Barbie', 'Polly'],
-    ['Harry Potter', 'Percy Jackson'],
-    ['Mario', 'Sonic'],
-    ['Pikachu', 'Charmander'],
-    ['Shrek', 'Fiona'],
-    ['Darth Vader', 'Kylo Ren'],
-    ['Goku', 'Naruto'],
-  ],
-  Comidas: [
-    ['Pizza', 'Lasanha'],
-    ['Kiwi', 'Morango'],
-    ['Hambúrguer', 'Cachorro-quente'],
-    ['Coxinha', 'Pastel'],
-    ['Sorvete', 'Açaí'],
-    ['Café', 'Chocolate quente'],
-    ['Sushi', 'Sashimi'],
-    ['Brigadeiro', 'Beijinho'],
-  ],
-  Cotidiano: [
-    ['Praia', 'Piscina'],
-    ['Cinema', 'Teatro'],
-    ['Bicicleta', 'Patinete'],
-    ['Avião', 'Helicóptero'],
-    ['Violão', 'Guitarra'],
-    ['Montanha', 'Vulcão'],
-    ['Gato', 'Coelho'],
-    ['Chuva', 'Neve'],
-  ],
-}
 export interface ImpostorSettings {
   mode: 'impostor' | 'related'
   theme: string
@@ -126,19 +94,25 @@ export const createImpostor = (
 ): ImpostorEngine => {
   if (players.length < 3 || players.length > 12)
     throw Error('O Impostor precisa de 3 a 12 pessoas.')
-  const custom = settings.customPairs
-    .split('\n')
-    .map((l) => l.split('|').map((s) => s.trim()))
-    .filter(
-      (p) => p.length === 2 && p.every((s) => s.length > 0 && s.length <= 60),
-    ) as [string, string][]
+  const custom: WordPair[] = []
+  for (const line of settings.customPairs.split('\n')) {
+    const words = line.split('|').map((word) => word.trim())
+    const [first, second] = words
+    if (
+      words.length === 2 &&
+      first && second &&
+      first.length <= 60 && second.length <= 60 &&
+      cleanWord(first) !== cleanWord(second)
+    )
+      custom.push([first, second])
+  }
   if (settings.customPairs.trim() && !custom.length)
     throw Error('Escreva um par por linha: Homem de Ferro | Homem-Aranha.')
-  const pair = pick(
-    custom.length
-      ? custom
-      : WORD_PAIRS[settings.theme] || WORD_PAIRS['Cultura pop']!,
-  )
+  const theme = Object.hasOwn(WORD_PAIRS, settings.theme)
+    ? settings.theme
+    : defaultImpostorSettings.theme
+  const pool: readonly WordPair[] = custom.length ? custom : WORD_PAIRS[theme]!
+  const pair = pick(pool)
   const [word, otherWord] = randomIndex(2) ? pair : [pair[1], pair[0]]
   const impostor = pick(players).identity
   return {
@@ -148,7 +122,7 @@ export const createImpostor = (
       stepId: id(),
       phase: 'talk',
       players,
-      theme: custom.length ? 'Personalizado' : settings.theme,
+      theme: custom.length ? 'Personalizado' : theme,
       mode: settings.mode,
     },
     impostor,
@@ -189,6 +163,15 @@ const finishImpostor = (e: ImpostorEngine, reason = '') => {
     reason,
   }
 }
+
+export const closeImpostorVoting = (original: ImpostorEngine): ImpostorEngine => {
+  if (original.state.phase !== 'vote') throw Error('A votação já terminou.')
+  if (!Object.keys(original.ballots).length) throw Error('Ainda não há votos para apurar.')
+  const engine = structuredClone(original)
+  finishImpostor(engine, 'O organizador encerrou a votação com os votos recebidos.')
+  return engine
+}
+
 export const moveImpostor = (
   original: ImpostorEngine,
   sender: string,
@@ -381,9 +364,8 @@ const prepareTurn = (e: GarticEngine, now: number) => {
     s.phase = 'choosing'
     s.boardId = id()
     s.boardArtist = s.actor
-    const pool = words(e).length
-      ? words(e)
-      : Object.values(WORD_PAIRS).flat().flat()
+    const customWords = words(e)
+    const pool = customWords.length ? customWords : GARTIC_DEFAULT_WORDS
     e.choices = [
       ...new Set(Array.from({ length: 20 }, () => pick(pool))),
     ].slice(0, 3)

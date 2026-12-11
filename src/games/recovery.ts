@@ -152,7 +152,7 @@ export class GameRecoveryCoordinator {
   missingPlayers(state: RecoverableState) {
     if (
       !state.gameId ||
-      ['lobby', 'finished', 'won', 'lost'].includes(state.phase || '')
+      ['lobby', 'finished', 'result', 'won', 'lost'].includes(state.phase || '')
     )
       return []
     const connected = new Set(this.connected())

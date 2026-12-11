@@ -7,6 +7,12 @@ import {
 } from '../src/games/recovery.ts'
 const topic = 'ford-kall.poker.v2'
 const clone = (value) => structuredClone(value)
+test('an already revealed Impostor round does not wait for absent voters to configure the next round', () => {
+  const coordinator = new GameRecoveryCoordinator('sala', 'a', async () => [], () => ['a'], () => 1_000_000)
+  const state = { gameId: 'round', phase: 'vote', controllerIdentity: 'a', revision: 1, players: [{ identity: 'a' }, { identity: 'b' }] }
+  assert.deepEqual(coordinator.missingPlayers(state).map((p) => p.identity), ['b'])
+  assert.deepEqual(coordinator.missingPlayers({ ...state, phase: 'result' }), [])
+})
 function fixture() {
   let now = 1_000_000,
     connected = ['a', 'b'],

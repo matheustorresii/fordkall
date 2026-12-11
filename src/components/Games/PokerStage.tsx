@@ -257,7 +257,7 @@ export const PokerStage = ({ game, participants, onExit, onOpenGameHub }: Props)
               const revealed = state.revealed[player.identity]
               return (
                 <div
-                  aria-label={`${player.name}, ${chips(player.stack)} fichas${active ? ', sua vez' : ''}${player.folded ? ', desistiu' : ''}`}
+                  aria-label={`${player.name}, ${chips(player.stack)} fichas${active ? (player.identity === identity ? ', sua vez' : ', está na vez') : ''}${player.folded ? ', desistiu' : ''}`}
                   className={`poker-seat ${active ? 'is-active' : ''} ${player.folded ? 'is-folded' : ''} ${won ? 'is-winner' : ''} ${isPaying && won ? 'is-receiving' : ''} ${player.identity === identity ? 'is-local' : ''}`}
                   data-seat-index={index}
                   data-side={x > 60 ? 'right' : x < 40 ? 'left' : 'center'}

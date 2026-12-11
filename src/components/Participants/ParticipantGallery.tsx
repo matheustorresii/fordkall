@@ -1,6 +1,5 @@
-import { Children, useEffect, useRef, type ReactNode } from 'react'
+import { Children, type ReactNode } from 'react'
 import { cosmeticAsset } from '../../services/cosmetics'
-import type { LocalVideoTrack, RemoteVideoTrack } from 'livekit-client'
 import type {
   ContextMenuPoint,
   GalleryLayoutMode,
@@ -9,39 +8,7 @@ import type {
 import { Icon } from '../ui/Icon'
 import { ProfileAvatar } from '../ui/ProfileAvatar'
 import { ProfileName } from '../Profile/ProfileName'
-
-const CameraRenderer = ({
-  isLocal,
-  track,
-}: {
-  isLocal: boolean
-  track: LocalVideoTrack | RemoteVideoTrack
-}) => {
-  const videoRef = useRef<HTMLVideoElement>(null)
-
-  useEffect(() => {
-    const element = videoRef.current
-    if (!element) return
-    track.attach(element)
-    return () => {
-      track.detach(element)
-      element.pause()
-      element.srcObject = null
-      element.removeAttribute('src')
-      element.load()
-    }
-  }, [track])
-
-  return (
-    <video
-      autoPlay
-      className={isLocal ? 'is-local' : ''}
-      muted
-      playsInline
-      ref={videoRef}
-    />
-  )
-}
+import { CameraVideo } from './CameraVideo'
 
 interface ParticipantGalleryProps {
   participants: ParticipantMedia[]
@@ -129,7 +96,7 @@ export const ParticipantGallery = ({
             title="Clique para focar · botão direito para controles"
           >
             {participant.cameraTrack && participant.cameraEnabled ? (
-              <CameraRenderer
+              <CameraVideo
                 isLocal={participant.isLocal}
                 track={participant.cameraTrack}
               />

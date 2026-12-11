@@ -1,16 +1,95 @@
-import { useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   defaultImpostorSettings,
   majority,
-  WORD_PAIRS,
+  type ImpostorSettings,
   type ImpostorState,
 } from '../../games/partyGames'
+import { WORD_PAIRS } from '../../games/impostorWords'
 import type { PartyGameController } from '../../hooks/useRoomPartyGame'
 import type { ParticipantMedia } from '../../types'
 import { GameError, GameHud, GameModal } from './GameTable'
+import { useGameParticipationUi } from './GameParticipationContext'
 import { ProfileAvatar } from '../ui/ProfileAvatar'
 import { Icon } from '../ui/Icon'
 import './PartyGames.css'
+
+function ImpostorSetup({
+  settings,
+  onChange,
+  onStart,
+  blocked,
+  count,
+  busy,
+}: {
+  settings: ImpostorSettings
+  onChange: (settings: ImpostorSettings) => void
+  onStart: (event: FormEvent<HTMLFormElement>) => void
+  blocked: string
+  count: number
+  busy: boolean
+}) {
+  return (
+    <form className="party-setup impostor-setup" onSubmit={onStart}>
+      <div className="party-setup__row">
+        <label>
+          Modo
+          <select
+            aria-label="Modo"
+            value={settings.mode}
+            onChange={(event) =>
+              onChange({
+                ...settings,
+                mode: event.target.value as ImpostorSettings['mode'],
+              })
+            }
+          >
+            <option value="related">Palavras parecidas</option>
+            <option value="impostor">Impostor sem palavra</option>
+          </select>
+        </label>
+        <label>
+          Tema
+          <select
+            aria-label="Tema"
+            disabled={Boolean(settings.customPairs.trim())}
+            value={settings.theme}
+            onChange={(event) =>
+              onChange({ ...settings, theme: event.target.value })
+            }
+          >
+            {Object.keys(WORD_PAIRS).map((theme) => (
+              <option key={theme}>{theme}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label>
+        Pares de palavras (opcional)
+        <textarea
+          aria-label="Pares de palavras"
+          placeholder={'Homem de Ferro | Homem-Aranha\nPraia | Piscina'}
+          value={settings.customPairs}
+          onChange={(event) =>
+            onChange({ ...settings, customPairs: event.target.value })
+          }
+          maxLength={2000}
+        />
+        <small>
+          Um par por linha, separado por |. Se deixar vazio, vale o tema.
+        </small>
+      </label>
+      {blocked && <p role="status">{blocked}</p>}
+      <button
+        className="game-action game-action--primary"
+        disabled={Boolean(blocked) || busy}
+        type="submit"
+      >
+        {busy ? 'Distribuindo…' : `Distribuir palavras · ${count} pessoas`}
+      </button>
+    </form>
+  )
+}
 
 export const ImpostorStage = ({
   game,
@@ -24,11 +103,75 @@ export const ImpostorStage = ({
   onOpenGameHub: () => void
 }) => {
   const s = game.state as ImpostorState
+  const participation = useGameParticipationUi()
   const [settings, setSettings] = useState(defaultImpostorSettings),
-    [shown, setShown] = useState(false),
-    [confirm, setConfirm] = useState('')
-  const player = s.players.some((p) => p.identity === game.identity),
+    [shownGame, setShownGame] = useState(''),
+    [pending, setPending] = useState<{
+      gameId: string
+      phase: ImpostorState['phase']
+    } | null>(null),
+    [confirm, setConfirm] = useState<{ gameId: string; target: string } | null>(
+      null,
+    ),
+    [modal, setModal] = useState<{
+      gameId: string
+      kind: 'setup' | 'end' | 'finish-vote'
+    } | null>(null)
+  const managing = participation?.canStart ?? game.isController
+  const busy =
+    pending?.gameId === s.gameId && pending.phase === s.phase && !game.error
+  const blocked =
+    game.participantCount < 3
+      ? 'São necessárias pelo menos 3 pessoas.'
+      : !managing
+        ? 'Aguardando quem organiza a mesa.'
+        : game.recovery.paused()
+          ? 'Aguardando a mesa reconectar.'
+          : ''
+  const shown = shownGame === s.gameId
+  const openModal = modal?.gameId === s.gameId ? modal.kind : null
+  const voteTarget =
+    confirm?.gameId === s.gameId &&
+    s.phase === 'vote' &&
+    s.players.find((p) => p.identity === confirm.target)
+  const player =
+      s.players.some((p) => p.identity === game.identity) &&
+      (participation?.participating ?? true),
     requested = s.requests.includes(game.identity)
+  useEffect(() => {
+    if (!pending) return
+    const timer = window.setTimeout(() => setPending(null), 5_000)
+    return () => window.clearTimeout(timer)
+  }, [pending])
+  const ask = (kind: NonNullable<typeof modal>['kind']) => {
+    game.clearError()
+    setModal({ gameId: s.gameId, kind })
+  }
+  const submit = (command: () => boolean) => {
+    if (!busy && command()) setPending({ gameId: s.gameId, phase: s.phase })
+  }
+  const openSetup = () => {
+    setSettings((previous) => ({
+      ...previous,
+      mode: s.mode,
+      theme: Object.hasOwn(WORD_PAIRS, s.theme) ? s.theme : previous.theme,
+      customPairs: s.theme === 'Personalizado' ? previous.customPairs : '',
+    }))
+    ask('setup')
+  }
+  const setup = (
+    <ImpostorSetup
+      blocked={blocked}
+      busy={busy}
+      count={game.participantCount}
+      onChange={setSettings}
+      onStart={(event) => {
+        event.preventDefault()
+        if (!blocked) submit(() => game.start(settings))
+      }}
+      settings={settings}
+    />
+  )
   return (
     <section className="party-stage impostor-stage">
       <GameHud
@@ -51,61 +194,7 @@ export const ImpostorStage = ({
             Deem pistas pela call. Todo mundo recebe uma palavra — menos uma
             pessoa.
           </p>
-          <div className="party-setup">
-            <label>
-              Modo
-              <select
-                value={settings.mode}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    mode: e.target.value as typeof settings.mode,
-                  })
-                }
-              >
-                <option value="related">Palavras parecidas</option>
-                <option value="impostor">Impostor sem palavra</option>
-              </select>
-            </label>
-            <label>
-              Tema
-              <select
-                value={settings.theme}
-                onChange={(e) =>
-                  setSettings({ ...settings, theme: e.target.value })
-                }
-              >
-                {Object.keys(WORD_PAIRS).map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-            </label>
-            <details>
-              <summary>Seus próprios pares de palavras</summary>
-              <textarea
-                aria-label="Pares personalizados"
-                placeholder={'Homem de Ferro | Homem-Aranha\nPraia | Piscina'}
-                value={settings.customPairs}
-                onChange={(e) =>
-                  setSettings({ ...settings, customPairs: e.target.value })
-                }
-                maxLength={2000}
-              />
-              <small>
-                Um par por linha, separado por |. Deixe vazio para usar o tema.
-              </small>
-            </details>
-            <button
-              className="game-action game-action--primary"
-              disabled={game.participantCount < 3}
-              onClick={() => {
-                setShown(false)
-                game.start(settings)
-              }}
-            >
-              Distribuir palavras · {game.participantCount} pessoas
-            </button>
-          </div>
+          {setup}
         </div>
       ) : (
         <>
@@ -146,7 +235,7 @@ export const ImpostorStage = ({
                     type="button"
                     className={`impostor-word ${shown ? 'is-revealed' : ''}`}
                     key={s.gameId}
-                    onClick={() => setShown(!shown)}
+                    onClick={() => setShownGame(shown ? '' : s.gameId)}
                   >
                     <span>{shown ? 'SUA PALAVRA' : 'SÓ VOCÊ PODE VER'}</span>
                     <strong>
@@ -181,15 +270,6 @@ export const ImpostorStage = ({
                       ?.name || 'Quem saiu'}{' '}
                     era o impostor.
                   </p>
-                  <button
-                    className="game-action"
-                    onClick={() => {
-                      setShown(false)
-                      game.start(settings)
-                    }}
-                  >
-                    Nova rodada
-                  </button>
                 </div>
               )}
             </div>
@@ -209,7 +289,8 @@ export const ImpostorStage = ({
                       } as React.CSSProperties
                     }
                     onClick={() => {
-                      if (s.phase === 'vote' && player) setConfirm(p.identity)
+                      if (s.phase === 'vote' && player)
+                        setConfirm({ gameId: s.gameId, target: p.identity })
                     }}
                     disabled={s.phase !== 'vote' || !player}
                     aria-label={`Votar em ${p.name}`}
@@ -261,25 +342,119 @@ export const ImpostorStage = ({
               </p>
             </div>
           )}
+          {managing && (
+            <div
+              aria-label="Controles da rodada"
+              className="impostor-round-controls"
+            >
+              {s.phase === 'result' && (
+                <button
+                  className="game-action game-action--primary"
+                  onClick={openSetup}
+                  type="button"
+                >
+                  Nova rodada
+                </button>
+              )}
+              {s.phase === 'vote' && s.voted.length > 0 && (
+                <button
+                  className="game-action game-action--primary"
+                  onClick={() => ask('finish-vote')}
+                  type="button"
+                >
+                  Encerrar votação
+                </button>
+              )}
+              <button
+                className="game-action"
+                onClick={() => ask('end')}
+                type="button"
+              >
+                Encerrar partida
+              </button>
+            </div>
+          )}
         </>
       )}
-      {confirm && (
+      {voteTarget && player && (
         <GameModal
-          title={`Votar em ${s.players.find((p) => p.identity === confirm)?.name}?`}
-          detail="Seu voto só aparece no resultado final."
-          onClose={() => setConfirm('')}
+          title={`Votar em ${voteTarget.name}?`}
+          detail="O resultado mostra a contagem de votos."
+          onClose={() => setConfirm(null)}
         >
           <button
             className="game-action game-action--primary"
             onClick={() => {
-              game.move({ type: 'vote', target: confirm })
-              setConfirm('')
+              if (game.move({ type: 'vote', target: voteTarget.identity }))
+                setConfirm(null)
             }}
+            type="button"
           >
             Confirmar voto
           </button>
         </GameModal>
       )}
+      {managing && openModal === 'setup' && s.phase === 'result' && (
+        <GameModal
+          className="impostor-modal"
+          title="Configurar nova rodada"
+          onClose={() => setModal(null)}
+        >
+          {setup}
+          {game.error && (
+            <p className="impostor-modal__error" role="alert">
+              {game.error}
+            </p>
+          )}
+        </GameModal>
+      )}
+      {managing &&
+        (openModal === 'end' ||
+          (openModal === 'finish-vote' && s.phase === 'vote')) && (
+          <GameModal
+            className="impostor-modal"
+            detail={
+              openModal === 'end'
+                ? 'A mesa volta à configuração para todo mundo.'
+                : `${s.voted.length} de ${s.players.length} pessoas votaram. O resultado vai contar só os votos que chegaram.`
+            }
+            onClose={() => setModal(null)}
+            title={
+              openModal === 'end'
+                ? 'Encerrar a partida?'
+                : 'Encerrar a votação?'
+            }
+          >
+            {game.error && (
+              <p className="impostor-modal__error" role="alert">
+                {game.error}
+              </p>
+            )}
+            <div className="game-modal__actions">
+              <button
+                className="game-action"
+                onClick={() => setModal(null)}
+                type="button"
+              >
+                Voltar
+              </button>
+              <button
+                className={`game-action ${openModal === 'end' ? 'game-action--danger' : 'game-action--primary'}`}
+                disabled={busy}
+                onClick={() =>
+                  submit(openModal === 'end' ? game.reset : game.finishVote)
+                }
+                type="button"
+              >
+                {busy
+                  ? 'Aguarde…'
+                  : openModal === 'end'
+                    ? 'Encerrar partida'
+                    : 'Apurar votos'}
+              </button>
+            </div>
+          </GameModal>
+        )}
     </section>
   )
 }

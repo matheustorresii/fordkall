@@ -13,6 +13,7 @@ export type CallSound =
   | 'deafen'
   | 'undeafen'
   | 'ring'
+  | 'game-turn'
 
 let audioContext: AudioContext | null = null
 const controlFeedback = new LatestControlFeedback()
@@ -196,6 +197,10 @@ const playPattern = (context: AudioContext, sound: CallSound) => {
   const now = context.currentTime + 0.015
 
   switch (sound) {
+    case 'game-turn':
+      tone(context, 659.25, now, 0.16, 0.12, 'triangle', 0.45)
+      tone(context, 987.77, now + 0.13, 0.24, 0.15, 'triangle', 0.45)
+      break
     case 'ring':
       tone(context, 440, now, 0.18, 0.025, 'sine')
       tone(context, 554.37, now + 0.22, 0.2, 0.025, 'sine')
@@ -251,7 +256,7 @@ export const primeCallSounds = () => {
   }
 }
 
-export const playCallSound = (sound: CallSound) => {
+export const playCallSound = (sound: CallSound, shouldPlay?: () => boolean) => {
   if (!getCallSoundsEnabled()) return
   const context = getAudioContext()
   if (!context) return
@@ -259,7 +264,7 @@ export const playCallSound = (sound: CallSound) => {
   if (sound in CONTROL_SOUNDS) {
     controlFeedback.play(
       () =>
-        getCallSoundsEnabled()
+        getCallSoundsEnabled() && (shouldPlay?.() ?? true)
           ? renderControlSound(context, sound as ControlSound)
           : undefined,
       context.state !== 'running' ? context.resume() : undefined,
@@ -268,7 +273,7 @@ export const playCallSound = (sound: CallSound) => {
   }
 
   const play = () => {
-    if (getCallSoundsEnabled()) playPattern(context, sound)
+    if (getCallSoundsEnabled() && (shouldPlay?.() ?? true)) playPattern(context, sound)
   }
   if (context.state !== 'running') {
     void context
