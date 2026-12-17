@@ -18,16 +18,14 @@ import { useRoomTruco } from '../../hooks/useRoomTruco'
 import { useRoomMind } from '../../hooks/useRoomMind'
 import { useRoomPoker } from '../../hooks/useRoomPoker'
 import { useRoomCoup } from '../../hooks/useRoomCoup'
+import { useRoomSintonia, useRoomViracor } from '../../hooks/useRoomLargeGame'
 import { useRoomOdin } from '../../hooks/useRoomOdin'
 import { useRoomCodenames } from '../../hooks/useRoomCodenames'
 import { useRoomPartyGame } from '../../hooks/useRoomPartyGame'
 import { useRoomMusic } from '../../hooks/useRoomMusic'
 import { useScreenShare } from '../../hooks/useScreenShare'
 import { playCallSound, primeCallSounds } from '../../services/callSounds'
-import {
-  createRoomInviteUrl,
-  streamQualityPresets,
-} from '../../services/livekit'
+import { createRoomInviteUrl, streamQualityPresets } from '../../services/livekit'
 import { disconnectCallParticipant } from '../../services/moderation'
 import {
   getCallSoundsEnabled,
@@ -38,7 +36,9 @@ import {
   saveGameOverlayEnabled,
   saveGalleryLayout,
   saveStreamQuality,
-  getPerformanceMode, savePerformanceMode, type PerformanceMode,
+  getPerformanceMode,
+  savePerformanceMode,
+  type PerformanceMode,
 } from '../../storage/preferences'
 import type {
   ConnectionStatus,
@@ -55,39 +55,63 @@ import { RoomGameStage } from '../Games/RoomGameStage'
 import { gameAttention, type HeardGameCues } from '../../games/gameAttention'
 import type { GarticState, ImpostorState } from '../../games/partyGames'
 import { roomGameIsPaused } from '../../hooks/useGameRecovery'
-import type { GameKind } from '../../games/gameParticipation'
+import { GAME_KINDS, GAME_LIMITS, type GameKind } from '../../games/gameParticipation'
+import type { CallTarget } from '../../types/social'
+import { GameModal } from '../Games/GameTable'
+import { ThemeButton } from '../ui/Theme'
 import { MusicPanel } from '../Music/MusicPanel'
 import { ParticipantAudioLayer } from '../Participants/ParticipantAudioLayer'
 import { ParticipantContextMenu } from '../Participants/ParticipantContextMenu'
 import { ParticipantDisconnectDialog } from '../Participants/ParticipantDisconnectDialog'
 import { GalleryLayoutMenu } from '../Participants/GalleryLayoutMenu'
 import { ParticipantList } from '../Participants/ParticipantList'
-import { ScreenShareStage } from '../ScreenShare/ScreenShareStage'
+import { ScreenShareStage, type ScreenShareHandle } from '../ScreenShare/ScreenShareStage'
 import { SettingsModal } from '../Settings/SettingsModal'
 import { BrandMark } from '../ui/BrandMark'
 import { Icon, type IconName } from '../ui/Icon'
 import { GameRecoveryStatus } from '../Games/GameRecoveryStatus'
-import { setMediaSubscription } from '../../services/videoSuspension'
-import { externalVideos, EXTERNAL_VIDEO_EVENT } from '../../services/externalVideo'
 import { useDeafenControl } from '../../hooks/useDeafenControl'
 
-const GarticStage = lazy(() =>
-  import('../Games/GarticStage').then((m) => ({ default: m.GarticStage })),
+const ViracorStage = lazy(() =>
+  import('../Games/LargeGameStage').then((m) => ({ default: m.ViracorStage })),
 )
-const ItoGameStage = lazy(() => import('../Games/ItoGameStage').then(module => ({ default: module.ItoGameStage })))
-const ExplodingKiwiStage = lazy(() => import('../Games/ExplodingKiwiStage').then(module => ({ default: module.ExplodingKiwiStage })))
-const TrucoMineiroStage = lazy(() => import('../Games/TrucoMineiroStage').then(module => ({ default: module.TrucoMineiroStage })))
-const TheMindStage = lazy(() => import('../Games/TheMindStage').then(module => ({ default: module.TheMindStage })))
-const PokerStage = lazy(() => import('../Games/PokerStage').then(module => ({ default: module.PokerStage })))
-const CoupStage = lazy(() => import('../Games/CoupStage').then(module => ({ default: module.CoupStage })))
-const OdinStage = lazy(() => import('../Games/OdinStage').then(module => ({ default: module.OdinStage })))
-const CodenamesStage = lazy(() => import('../Games/CodenamesStage').then(module => ({ default: module.CodenamesStage })))
-const RoomGamesHub = lazy(() => import('../Games/RoomGamesHub').then(module => ({ default: module.RoomGamesHub })))
+const SintoniaStage = lazy(() =>
+  import('../Games/LargeGameStage').then((m) => ({ default: m.SintoniaStage })),
+)
+const GarticStage = lazy(() => import('../Games/GarticStage').then((m) => ({ default: m.GarticStage })))
+const ItoGameStage = lazy(() =>
+  import('../Games/ItoGameStage').then((module) => ({ default: module.ItoGameStage })),
+)
+const ExplodingKiwiStage = lazy(() =>
+  import('../Games/ExplodingKiwiStage').then((module) => ({ default: module.ExplodingKiwiStage })),
+)
+const TrucoMineiroStage = lazy(() =>
+  import('../Games/TrucoMineiroStage').then((module) => ({ default: module.TrucoMineiroStage })),
+)
+const TheMindStage = lazy(() =>
+  import('../Games/TheMindStage').then((module) => ({ default: module.TheMindStage })),
+)
+const PokerStage = lazy(() =>
+  import('../Games/PokerStage').then((module) => ({ default: module.PokerStage })),
+)
+const CoupStage = lazy(() =>
+  import('../Games/CoupStage').then((module) => ({ default: module.CoupStage })),
+)
+const OdinStage = lazy(() =>
+  import('../Games/OdinStage').then((module) => ({ default: module.OdinStage })),
+)
+const CodenamesStage = lazy(() =>
+  import('../Games/CodenamesStage').then((module) => ({ default: module.CodenamesStage })),
+)
+const RoomGamesHub = lazy(() =>
+  import('../Games/RoomGamesHub').then((module) => ({ default: module.RoomGamesHub })),
+)
 const ImpostorStage = lazy(() =>
   import('../Games/ImpostorStage').then((m) => ({ default: m.ImpostorStage })),
 )
 
 interface CallScreenProps {
+  target?: CallTarget
   accountRole: AppRole
   room: Room
   roomCode: string
@@ -99,6 +123,7 @@ interface CallScreenProps {
   onNavigateHome: () => void
   active?: boolean
   onNavigateCall?: () => void
+  onGameModeChange?: (kind: GameKind | null) => void
   onLeave: () => Promise<void>
 }
 
@@ -156,10 +181,7 @@ const Notice = ({
   onAction?: () => void
   onClose: () => void
 }) => (
-  <div
-    className={`notice ${warning ? 'notice--warning' : ''}`}
-    role={warning ? 'alert' : 'status'}
-  >
+  <div className={`notice ${warning ? 'notice--warning' : ''}`} role={warning ? 'alert' : 'status'}>
     <Icon name="warning" />
     <span>{children}</span>
     {actionLabel && onAction && (
@@ -167,12 +189,7 @@ const Notice = ({
         {actionLabel}
       </button>
     )}
-    <button
-      aria-label="Fechar aviso"
-      onClick={onClose}
-      title="Fechar aviso"
-      type="button"
-    >
+    <button aria-label="Fechar aviso" onClick={onClose} title="Fechar aviso" type="button">
       <Icon name="x" />
     </button>
   </div>
@@ -187,6 +204,7 @@ const connectionLabel: Record<ConnectionStatus, string> = {
 }
 
 export const CallScreen = ({
+  target,
   accountRole,
   room,
   roomCode,
@@ -198,6 +216,7 @@ export const CallScreen = ({
   onNavigateHome,
   active = true,
   onNavigateCall,
+  onGameModeChange,
   onLeave,
 }: CallScreenProps) => {
   const snapshot = useRoomSnapshot(room)
@@ -219,6 +238,8 @@ export const CallScreen = ({
   const mindGame = useRoomMind(room, gameParticipation)
   const pokerGame = useRoomPoker(room, gameParticipation)
   const coupGame = useRoomCoup(room, gameParticipation)
+  const viracorGame = useRoomViracor(room, gameParticipation)
+  const sintoniaGame = useRoomSintonia(room, gameParticipation)
   const odinGame = useRoomOdin(room, gameParticipation)
   const codenamesGame = useRoomCodenames(room, gameParticipation)
   const garticGame = useRoomPartyGame(room, 'gartic', gameParticipation)
@@ -226,26 +247,31 @@ export const CallScreen = ({
   const impostorGame = useRoomPartyGame(room, 'impostor', gameParticipation)
   const music = useRoomMusic(room)
   const { deafened, toggleDeafen } = useDeafenControl()
-  const [callSoundsEnabled, setCallSoundsEnabled] =
-    useState(getCallSoundsEnabled)
-  const [gameOverlayEnabled, setGameOverlayEnabled] = useState(
-    getGameOverlayEnabled,
-  )
+  const [callSoundsEnabled, setCallSoundsEnabled] = useState(getCallSoundsEnabled)
+  const [gameOverlayEnabled, setGameOverlayEnabled] = useState(getGameOverlayEnabled)
   const [quality, setQuality] = useState<StreamQualityId>(getStreamQuality)
-  const [galleryLayout, setGalleryLayout] =
-    useState<GalleryLayoutMode>(getGalleryLayout)
-  const [layoutMenuPoint, setLayoutMenuPoint] =
-    useState<ContextMenuPoint | null>(null)
+  const [galleryLayout, setGalleryLayout] = useState<GalleryLayoutMode>(getGalleryLayout)
+  const [layoutMenuPoint, setLayoutMenuPoint] = useState<ContextMenuPoint | null>(null)
   const [micBusy, setMicBusy] = useState(false)
   const micBusyRef = useRef(false)
   const [cameraBusy, setCameraBusy] = useState(false)
   const [cameraError, setCameraError] = useState('')
+  const protectedGroup = /^FKT-[A-F0-9]{32}$/.test(roomCode)
+  const callName = target?.name || (protectedGroup ? 'Call privada' : roomCode)
   const [copyState, setCopyState] = useState('Copiar link')
   const [audioBlocked, setAudioBlocked] = useState(!room.canPlaybackAudio)
   const [participantsOpen, setParticipantsOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [musicOpen, setMusicOpen] = useState(false)
   const [gamesOpen, setGamesOpen] = useState(false)
+  const [sharePrompt, setSharePrompt] = useState<
+    'start' | 'stop' | { invite: () => Promise<boolean> } | null
+  >(null)
+  const [blockedBy, setBlockedBy] = useState<GameKind | null>(null)
+  const screenStage = useRef<ScreenShareHandle>(null)
+  const handledTarget = useRef<CallTarget | undefined>(undefined)
+  const pendingWatch = useRef<{ senderId: string; expiresAt: number } | null>(null)
+  const [pendingSpectator, setPendingSpectator] = useState<GameKind | null>(null)
   const [gameCamerasVisible, setGameCamerasVisible] = useState(true)
   const heardGameCues = useRef<HeardGameCues>(new Map())
   const [gameParticipationOpen, setGameParticipationOpen] = useState(false)
@@ -254,6 +280,9 @@ export const CallScreen = ({
     start: () => boolean
   } | null>(null)
   const [gameMode, setGameMode] = useState<'hub' | GameKind>('hub')
+  useEffect(() => {
+    onGameModeChange?.(gamesOpen && gameMode !== 'hub' ? gameMode : null)
+  }, [gamesOpen, gameMode, onGameModeChange])
   const [unreadMessages, setUnreadMessages] = useState(0)
   const lastSeenMessageId = useRef('')
   const [participantMenu, setParticipantMenu] = useState<{
@@ -265,8 +294,14 @@ export const CallScreen = ({
     sid: string
     name: string
   } | null>(null)
-  const [moderationNotice, setModerationNotice] = useState('')
+  const [callNotice, setCallNotice] = useState('')
   const screenShare = useScreenShare(room, quality)
+  const startSharing = async (invite?: CallTarget['onShareStarted']) => {
+    if (!room.localParticipant.isScreenShareEnabled && !(await screenShare.start())) return
+    if (invite && !(await invite().catch(() => false))) {
+      setCallNotice('Sua tela está ao vivo, mas não foi possível enviar o convite.')
+    }
+  }
   const updater = useAppUpdater()
   const micEnabled = room.localParticipant.isMicrophoneEnabled
   const cameraEnabled = room.localParticipant.isCameraEnabled
@@ -274,6 +309,7 @@ export const CallScreen = ({
   useEffect(() => {
     if (
       garticGame.state.gameId &&
+      garticGame.state.players.some((player) => player.identity === room.localParticipant.identity) &&
       gameParticipation.allowed('gartic', room.localParticipant.identity)
     ) {
       setGameMode('gartic')
@@ -285,6 +321,7 @@ export const CallScreen = ({
   useEffect(() => {
     if (
       impostorGame.state.gameId &&
+      impostorGame.state.players.some((player) => player.identity === room.localParticipant.identity) &&
       gameParticipation.allowed('impostor', room.localParticipant.identity)
     ) {
       setGameMode('impostor')
@@ -296,40 +333,27 @@ export const CallScreen = ({
 
   useEffect(() => {
     if (active) return
+    pendingGameStart.current = null
+    pendingWatch.current = null
+    setPendingSpectator(null)
+    setGameParticipationOpen(false)
+    setBlockedBy(null)
+    setSharePrompt(null)
     setParticipantMenu(null)
     setDisconnectTarget(null)
   }, [active])
 
   useEffect(() => {
-    if (!moderationNotice) return
-    const timer = window.setTimeout(() => setModerationNotice(''), 5000)
+    if (!callNotice) return
+    const timer = window.setTimeout(() => setCallNotice(''), 5000)
     return () => window.clearTimeout(timer)
-  }, [moderationNotice])
-
-  useEffect(() => {
-    if (!gamesOpen) return
-    const sync = () => {
-      for (const live of snapshot.lives) {
-        if (live.isLocal) continue
-        if (live.videoPublication && externalVideos.active(live.videoPublication)) continue
-        if (live.videoPublication?.isDesired)
-          setMediaSubscription(live.videoPublication, false)
-        if (live.audioPublication?.isDesired)
-          setMediaSubscription(live.audioPublication, false)
-      }
-    }
-    sync()
-    window.addEventListener(EXTERNAL_VIDEO_EVENT, sync)
-    return () => window.removeEventListener(EXTERNAL_VIDEO_EVENT, sync)
-  }, [gamesOpen, snapshot.lives])
+  }, [callNotice])
 
   useEffect(() => {
     if (
       !itoGame.state.gameId ||
       !gameParticipation.allowed('ito', room.localParticipant.identity) ||
-      !itoGame.state.players.some(
-        (player) => player.identity === room.localParticipant.identity,
-      )
+      !itoGame.state.players.some((player) => player.identity === room.localParticipant.identity)
     )
       return
     setLayoutMenuPoint(null)
@@ -344,9 +368,7 @@ export const CallScreen = ({
     if (
       !explodingKiwi.state.gameId ||
       !gameParticipation.allowed('kiwi', room.localParticipant.identity) ||
-      !explodingKiwi.state.players.some(
-        (player) => player.identity === room.localParticipant.identity,
-      )
+      !explodingKiwi.state.players.some((player) => player.identity === room.localParticipant.identity)
     )
       return
     setLayoutMenuPoint(null)
@@ -361,9 +383,7 @@ export const CallScreen = ({
     if (
       !trucoGame.state.matchId ||
       !gameParticipation.allowed('truco', room.localParticipant.identity) ||
-      !trucoGame.state.players.some(
-        (player) => player.identity === room.localParticipant.identity,
-      )
+      !trucoGame.state.players.some((player) => player.identity === room.localParticipant.identity)
     )
       return
     setLayoutMenuPoint(null)
@@ -378,9 +398,7 @@ export const CallScreen = ({
     if (
       !mindGame.state.gameId ||
       !gameParticipation.allowed('mind', room.localParticipant.identity) ||
-      !mindGame.state.players.some(
-        (player) => player.identity === room.localParticipant.identity,
-      )
+      !mindGame.state.players.some((player) => player.identity === room.localParticipant.identity)
     )
       return
     setLayoutMenuPoint(null)
@@ -395,9 +413,7 @@ export const CallScreen = ({
     if (
       !pokerGame.state.matchId ||
       !gameParticipation.allowed('poker', room.localParticipant.identity) ||
-      !pokerGame.state.players.some(
-        (player) => player.identity === room.localParticipant.identity,
-      )
+      !pokerGame.state.players.some((player) => player.identity === room.localParticipant.identity)
     )
       return
     setLayoutMenuPoint(null)
@@ -412,9 +428,7 @@ export const CallScreen = ({
     if (
       !coupGame.state.gameId ||
       !gameParticipation.allowed('coup', room.localParticipant.identity) ||
-      !coupGame.state.players.some(
-        (player) => player.identity === room.localParticipant.identity,
-      )
+      !coupGame.state.players.some((player) => player.identity === room.localParticipant.identity)
     )
       return
     setLayoutMenuPoint(null)
@@ -426,9 +440,12 @@ export const CallScreen = ({
   }, [coupGame.state.gameId])
 
   useEffect(() => {
-    if (!odinGame.state.gameId ||
+    if (
+      !odinGame.state.gameId ||
       !gameParticipation.allowed('odin', room.localParticipant.identity) ||
-      !odinGame.state.players.some(player => player.identity === room.localParticipant.identity)) return
+      !odinGame.state.players.some((player) => player.identity === room.localParticipant.identity)
+    )
+      return
     setLayoutMenuPoint(null)
     setParticipantsOpen(false)
     setChatOpen(false)
@@ -442,8 +459,7 @@ export const CallScreen = ({
       !codenamesGame.state.gameId ||
       !gameParticipation.allowed('codenames', room.localParticipant.identity) ||
       !codenamesGame.state.players.some(
-        (player) =>
-          player.identity === room.localParticipant.identity && player.team,
+        (player) => player.identity === room.localParticipant.identity && player.team,
       )
     )
       return
@@ -470,8 +486,7 @@ export const CallScreen = ({
   }, [room])
 
   useEffect(() => {
-    if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined')
-      return
+    if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return
 
     navigator.mediaSession.metadata = new MediaMetadata({
       title: `Sala ${roomCode}`,
@@ -496,16 +511,11 @@ export const CallScreen = ({
 
   useEffect(() => {
     const previousIndex = lastSeenMessageId.current
-      ? chat.messages.findIndex(
-          (message) => message.id === lastSeenMessageId.current,
-        )
+      ? chat.messages.findIndex((message) => message.id === lastSeenMessageId.current)
       : -1
     const added = chat.messages.slice(previousIndex + 1)
     if (!chatOpen) {
-      setUnreadMessages(
-        (current) =>
-          current + added.filter((message) => !message.isLocal).length,
-      )
+      setUnreadMessages((current) => current + added.filter((message) => !message.isLocal).length)
     }
     lastSeenMessageId.current = chat.messages.at(-1)?.id ?? ''
   }, [chat.messages, chatOpen])
@@ -525,10 +535,7 @@ export const CallScreen = ({
     setMicBusy(true)
     try {
       const enabling = !room.localParticipant.isMicrophoneEnabled
-      await room.localParticipant.setMicrophoneEnabled(
-        enabling,
-        microphoneCaptureOptions(),
-      )
+      await room.localParticipant.setMicrophoneEnabled(enabling, microphoneCaptureOptions())
       onMicrophoneErrorChange('')
       playCallSound(enabling ? 'unmute' : 'mute')
     } catch (error) {
@@ -539,9 +546,7 @@ export const CallScreen = ({
             : 'Permissão do microfone negada. Libere o acesso no navegador.',
         )
       } else {
-        onMicrophoneErrorChange(
-          'Não foi possível alterar o estado do microfone.',
-        )
+        onMicrophoneErrorChange('Não foi possível alterar o estado do microfone.')
       }
     } finally {
       micBusyRef.current = false
@@ -554,18 +559,11 @@ export const CallScreen = ({
     setCameraBusy(true)
     setCameraError('')
     try {
-      await room.localParticipant.setCameraEnabled(
-        !room.localParticipant.isCameraEnabled,
-      )
+      await room.localParticipant.setCameraEnabled(!room.localParticipant.isCameraEnabled)
     } catch (error) {
       if (error instanceof DOMException && error.name === 'NotAllowedError') {
-        setCameraError(
-          'Permissão da câmera negada. Libere o acesso no navegador.',
-        )
-      } else if (
-        error instanceof DOMException &&
-        error.name === 'NotFoundError'
-      ) {
+        setCameraError('Permissão da câmera negada. Libere o acesso no navegador.')
+      } else if (error instanceof DOMException && error.name === 'NotFoundError') {
         setCameraError('Nenhuma câmera foi encontrada neste dispositivo.')
       } else {
         setCameraError('Não foi possível alterar o estado da câmera.')
@@ -598,7 +596,7 @@ export const CallScreen = ({
   const copyRoomCode = async () => {
     try {
       await navigator.clipboard.writeText(createRoomInviteUrl(roomCode))
-      setCopyState('Link copiado')
+      setCopyState(protectedGroup ? 'Link copiado · só para membros' : 'Link copiado')
       window.setTimeout(() => setCopyState('Copiar link'), 1600)
     } catch {
       setCopyState('Copie pela barra do navegador')
@@ -629,17 +627,14 @@ export const CallScreen = ({
       camera: () => void toggleCamera(),
       screenShare: () => {
         if (screenShare.isStarting || status === 'reconnecting') return
-        void (screenShare.isSharing ? screenShare.stop() : screenShare.start())
+        setSharePrompt(screenShare.isSharing ? 'stop' : 'start')
       },
       leave: () => void leaveCall(),
     },
     !settingsOpen,
   )
 
-  const openParticipantMenu = (
-    participantId: string,
-    point: ContextMenuPoint,
-  ) => {
+  const openParticipantMenu = (participantId: string, point: ContextMenuPoint) => {
     setLayoutMenuPoint(null)
     setParticipantMenu({ participantId, point })
   }
@@ -650,33 +645,21 @@ export const CallScreen = ({
   }
 
   const selectedParticipant = participantMenu
-    ? snapshot.participantMedia.find(
-        (participant) => participant.id === participantMenu.participantId,
-      )
+    ? snapshot.participantMedia.find((participant) => participant.id === participantMenu.participantId)
     : undefined
   const selectedVoice = participantMenu
-    ? snapshot.remoteVoices.find(
-        (voice) => voice.id === participantMenu.participantId,
-      )
+    ? snapshot.remoteVoices.find((voice) => voice.id === participantMenu.participantId)
     : undefined
 
-  const resetOtherGames = (selected: GameKind) => {
-    if (selected !== 'ito' && itoGame.state.gameId) void itoGame.reset()
-    if (selected !== 'kiwi' && explodingKiwi.state.gameId)
-      void explodingKiwi.reset()
-    if (selected !== 'truco' && trucoGame.state.gameId) void trucoGame.reset()
-    if (selected !== 'mind' && mindGame.state.gameId) void mindGame.reset()
-    if (selected !== 'poker' && pokerGame.state.gameId) void pokerGame.reset()
-    if (selected !== 'coup' && coupGame.state.gameId) void coupGame.reset()
-    if (selected !== 'odin' && odinGame.state.gameId) void odinGame.reset()
-    if (selected !== 'codenames' && codenamesGame.state.gameId)
-      void codenamesGame.reset()
-    if (selected !== 'gartic' && garticGame.state.gameId)
-      void garticGame.reset()
-    if (selected !== 'impostor' && impostorGame.state.gameId)
-      void impostorGame.reset()
+  // A start can be rejected remotely even after dispatch returned true. Never
+  // destroy a running table to make room for a request not yet acknowledged.
+  const hasOtherTable = (kind: GameKind) => {
+    const other = GAME_KINDS.find((key) => key !== kind && Boolean(gameStates[key].gameId))
+    if (other) setBlockedBy(other)
+    return Boolean(other)
   }
   const startGame = (selected: GameKind, start: () => boolean) => {
+    if (hasOtherTable(selected)) return false
     if (!gameParticipation.canStart(selected, room.localParticipant.identity)) {
       gameParticipation.organize(selected)
       setGameParticipationOpen(true)
@@ -688,12 +671,8 @@ export const CallScreen = ({
       return false
     }
     // Wait for the shared organizer claim before touching another active game.
-    if (
-      gameParticipation.getState().games[selected].organizer ===
-      room.localParticipant.identity
-    ) {
+    if (gameParticipation.getState().games[selected].organizer === room.localParticipant.identity) {
       pendingGameStart.current = null
-      resetOtherGames(selected)
       return start()
     }
     return true
@@ -706,16 +685,13 @@ export const CallScreen = ({
       setGameParticipationOpen(true)
       return
     }
-    if (
-      gameParticipation.state.games[pending.kind].organizer !==
-      room.localParticipant.identity
-    )
-      return
+    if (gameParticipation.state.games[pending.kind].organizer !== room.localParticipant.identity) return
     pendingGameStart.current = null
-    resetOtherGames(pending.kind)
-    pending.start()
+    if (active && gamesOpen && pending.kind === gameMode && !hasOtherTable(pending.kind)) pending.start()
   }, [gameParticipation.state.revision, gameParticipation.error])
   const gameStates = {
+    viracor: viracorGame.state,
+    sintonia: sintoniaGame.state,
     ito: itoGame.state,
     kiwi: explodingKiwi.state,
     truco: trucoGame.state,
@@ -727,36 +703,134 @@ export const CallScreen = ({
     gartic: garticGame.state as GarticState,
     impostor: impostorGame.state as ImpostorState,
   }
+  useEffect(() => {
+    const id = room.localParticipant.identity
+    const started = (['viracor', 'sintonia'] as const).find((kind) => {
+      const state = gameStates[kind]
+      return (
+        state.gameId &&
+        gameParticipation.allowed(kind, id) &&
+        state.players.some((p) => p.identity === id && !p.away)
+      )
+    })
+    if (!started) return
+    setLayoutMenuPoint(null)
+    setParticipantsOpen(false)
+    setChatOpen(false)
+    setMusicOpen(false)
+    setGameMode(started)
+    setGamesOpen(true)
+  }, [viracorGame.state.gameId, sintoniaGame.state.gameId])
+  const rosterReady = gameParticipation.recovery.ready()
+  useEffect(() => {
+    if (!target || handledTarget.current === target || !active) return
+    if (target.spectate && !rosterReady) return
+    handledTarget.current = target
+    setPendingSpectator(null)
+    const { action } = target
+    setChatOpen(false)
+    setParticipantsOpen(false)
+    setMusicOpen(action === 'music')
+    setGameParticipationOpen(false)
+    pendingWatch.current =
+      action === 'watch' && target.senderId && target.senderId !== room.localParticipant.identity
+        ? { senderId: target.senderId, expiresAt: Date.now() + 4000 }
+        : null
+    if (action === 'share') {
+      setGamesOpen(false)
+      if (room.localParticipant.isScreenShareEnabled) {
+        void startSharing(target.onShareStarted)
+      } else {
+        setSharePrompt(target.onShareStarted ? { invite: target.onShareStarted } : 'start')
+      }
+    } else if (action === 'watch' || action === 'voice') {
+      setGamesOpen(false)
+    } else if (action !== 'music') {
+      setGamesOpen(true)
+      const selected = action === 'games' ? 'hub' : action
+      setGameMode(selected)
+      if (selected !== 'hub') {
+        const playing = gameParticipation.allowed(selected, room.localParticipant.identity)
+        if (target.spectate && playing) {
+          if (gameStates[selected].players.some((p) => p.identity === room.localParticipant.identity))
+            setGameParticipationOpen(true)
+          else if (!gameParticipation.setPlaying(selected, false)) setGameParticipationOpen(true)
+          else setPendingSpectator(selected)
+        } else if (!target.spectate && !playing) setGameParticipationOpen(true)
+      }
+    }
+  }, [target, active, rosterReady])
+  useEffect(() => {
+    const kind = pendingSpectator
+    if (!kind) return
+    if (
+      !active ||
+      !gamesOpen ||
+      kind !== gameMode ||
+      !gameParticipation.allowed(kind, room.localParticipant.identity)
+    ) {
+      setPendingSpectator(null)
+    } else if (gameParticipation.error) {
+      setPendingSpectator(null)
+      setGameParticipationOpen(true)
+    }
+  }, [
+    active,
+    gamesOpen,
+    gameMode,
+    pendingSpectator,
+    gameParticipation.state.revision,
+    gameParticipation.error,
+  ])
+  useEffect(() => {
+    const request = pendingWatch.current
+    if (!active || gamesOpen || !request) return
+    const expired = () => {
+      if (pendingWatch.current !== request) return
+      pendingWatch.current = null
+      setCallNotice('A transmissão deste convite ainda não começou ou já terminou.')
+    }
+    if (Date.now() >= request.expiresAt) return expired()
+    const live = snapshot.lives.find((l) => !l.isLocal && l.participantIdentity === request.senderId)
+    if (live && screenStage.current) {
+      screenStage.current.watch(live.id)
+      pendingWatch.current = null
+      return
+    }
+    const timer = window.setTimeout(expired, Math.max(0, request.expiresAt - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [active, gamesOpen, snapshot.lives, target])
+  const portal = active ? null : document.getElementById('home-media-controls')
   const selectedGameState = gameMode === 'hub' ? null : gameStates[gameMode]
   const gameParticipationUi =
     gameMode === 'hub'
       ? null
       : {
           kind: gameMode,
-          participating: gameParticipation.allowed(
-            gameMode,
-            room.localParticipant.identity,
-          ),
+          participating: gameParticipation.allowed(gameMode, room.localParticipant.identity),
           count: gameParticipation.members(gameMode).length,
-          canStart: gameParticipation.canStart(
-            gameMode,
-            room.localParticipant.identity,
-          ),
+          canStart: gameParticipation.canStart(gameMode, room.localParticipant.identity),
           members: snapshot.participantMedia.filter((person) =>
             gameParticipation.allowed(gameMode, person.id),
           ),
           open: () => setGameParticipationOpen(true),
         }
-  let attention = gamesOpen && gameMode !== 'hub'
-    ? gameAttention(
-        gameMode,
-        gameStates,
-        gameParticipationUi?.participating ? room.localParticipant.identity : '',
-        codenamesGame.key.length === 25,
-      )
-    : null
+  let attention =
+    gamesOpen && gameMode !== 'hub'
+      ? gameAttention(
+          gameMode,
+          gameStates,
+          gameParticipationUi?.participating ? room.localParticipant.identity : '',
+          codenamesGame.key.length === 25,
+        )
+      : null
   if (gameMode !== 'hub' && attention && (status !== 'connected' || roomGameIsPaused(room, gameMode))) {
-    attention = { scope: attention.scope, tone: 'quiet', title: 'Partida pausada', detail: 'Aguardando reconexão.' }
+    attention = {
+      scope: attention.scope,
+      tone: 'quiet',
+      title: 'Partida pausada',
+      detail: 'Aguardando reconexão.',
+    }
   }
 
   return (
@@ -786,7 +860,7 @@ export const CallScreen = ({
               <Icon name="lock" />
             </span>
           )}
-          <strong>{roomCode}</strong>
+          <strong title={roomCode}>{callName}</strong>
           <button
             aria-label="Copiar link de convite"
             onClick={() => void copyRoomCode()}
@@ -804,6 +878,7 @@ export const CallScreen = ({
         </div>
 
         <div className="call-header__actions">
+          <ThemeButton />
           <button
             aria-label={`Layout da galeria: ${galleryLayout === 'cinema' ? 'Priorizar 16:9' : 'Preencher'}`}
             className={`participants-toggle layout-toggle ${layoutMenuPoint ? 'is-active' : ''}`}
@@ -845,20 +920,17 @@ export const CallScreen = ({
               setLayoutMenuPoint(null)
               setParticipantsOpen(false)
               setChatOpen(false)
-              setGamesOpen(false)
               setMusicOpen((current) => !current)
             }}
             title="Player da sala"
             type="button"
           >
             <Icon name="music" />
-            {music.state.queue.length > 0 && (
-              <span>{Math.min(music.state.queue.length, 99)}</span>
-            )}
+            {music.state.queue.length > 0 && <span>{Math.min(music.state.queue.length, 99)}</span>}
           </button>
           <button
             aria-label={`${gamesOpen ? 'Fechar jogos' : 'Abrir central de jogos'}`}
-            className={`participants-toggle games-toggle ${gamesOpen ? 'is-active' : ''} ${itoGame.state.gameId || explodingKiwi.state.gameId || trucoGame.state.gameId || mindGame.state.gameId || pokerGame.state.gameId || coupGame.state.gameId || codenamesGame.state.gameId || odinGame.state.gameId ? 'has-game' : ''}`}
+            className={`participants-toggle games-toggle ${gamesOpen ? 'is-active' : ''} ${GAME_KINDS.some((kind) => gameStates[kind].gameId) ? 'has-game' : ''}`}
             onClick={() => {
               setLayoutMenuPoint(null)
               setParticipantsOpen(false)
@@ -892,25 +964,135 @@ export const CallScreen = ({
             <Icon name="chat" />
             {unreadMessages > 0 && <span>{Math.min(unreadMessages, 99)}</span>}
           </button>
-          <div
-            className={`connection-pill connection-pill--${status}`}
-            title={connectionLabel[status]}
-          >
+          <div className={`connection-pill connection-pill--${status}`} title={connectionLabel[status]}>
             <i /> <span>{connectionLabel[status]}</span>
           </div>
         </div>
       </header>
 
-      {audioBlocked && (
-        <button
-          className="audio-gate"
-          onClick={() => void enableAudio()}
-          type="button"
+      {portal &&
+        createPortal(
+          <>
+            {screenShare.isSharing && (
+              <button
+                className="dock-live"
+                title="Encerrar minha transmissão"
+                aria-label="Encerrar minha transmissão"
+                onClick={() => {
+                  onNavigateCall?.()
+                  setSharePrompt('stop')
+                }}
+              >
+                <Icon name="screen" /> <span>Parar</span>
+              </button>
+            )}
+            {GAME_KINDS.some((kind) => gameStates[kind].gameId) && (
+              <button
+                aria-label="Retomar partida"
+                title="Retomar partida"
+                onClick={() => {
+                  onNavigateCall?.()
+                  setGameMode(GAME_KINDS.find((kind) => gameStates[kind].gameId) ?? 'hub')
+                  setGamesOpen(true)
+                  setMusicOpen(false)
+                  setChatOpen(false)
+                }}
+              >
+                <Icon name="gamepad" />
+              </button>
+            )}
+            <button
+              aria-label="Música da call"
+              onClick={() => {
+                onNavigateCall?.()
+                setMusicOpen(true)
+              }}
+            >
+              <Icon name="music" />
+            </button>
+            <button
+              aria-label={micEnabled ? 'Desligar microfone' : 'Ligar microfone'}
+              disabled={micBusy || microphoneStarting}
+              onClick={() => void toggleMicrophone()}
+            >
+              <Icon name={micEnabled ? 'mic' : 'micOff'} />
+            </button>
+            <button
+              aria-label={cameraEnabled ? 'Desligar câmera' : 'Ligar câmera'}
+              disabled={cameraBusy}
+              onClick={() => void toggleCamera()}
+            >
+              <Icon name={cameraEnabled ? 'camera' : 'cameraOff'} />
+            </button>
+            <button aria-label={deafened ? 'Voltar a ouvir' : 'Silenciar a call'} onClick={toggleDeafen}>
+              <Icon name={deafened ? 'deafen' : 'headphones'} />
+            </button>
+          </>,
+          portal,
+        )}
+      {active && blockedBy && (
+        <GameModal
+          className="home-dialog"
+          title={GAME_LIMITS[blockedBy].name + ' ainda está na mesa'}
+          detail="Encerre a partida atual antes de iniciar outra. Quem organiza pode fazer isso nos controles da mesa."
+          onClose={() => setBlockedBy(null)}
         >
+          <div className="group-form">
+            <button
+              className="crew-primary"
+              onClick={() => {
+                setGameMode(blockedBy)
+                setBlockedBy(null)
+                setGamesOpen(true)
+              }}
+            >
+              Voltar à partida
+            </button>
+            <button className="crew-soft" onClick={() => setBlockedBy(null)}>
+              Cancelar
+            </button>
+          </div>
+        </GameModal>
+      )}
+      {active && sharePrompt && (
+        <GameModal
+          className="home-dialog"
+          title={sharePrompt === 'stop' ? 'Encerrar minha transmissão?' : 'Compartilhar tela'}
+          detail={
+            sharePrompt === 'stop'
+              ? 'Todos na sala deixarão de ver sua tela. A call e as outras transmissões continuam.'
+              : 'Escolha o que mostrar em ' +
+                callName +
+                '. ' +
+                (privateRoom
+                  ? 'Esta call é privada.'
+                  : 'Todos que entrarem na call pública poderão assistir.')
+          }
+          onClose={() => setSharePrompt(null)}
+        >
+          <div className="group-form">
+            <button
+              className="crew-primary"
+              onClick={() => {
+                setSharePrompt(null)
+                if (sharePrompt === 'stop') void screenShare.stop()
+                else void startSharing(sharePrompt === 'start' ? undefined : sharePrompt.invite)
+              }}
+            >
+              {sharePrompt === 'stop' ? 'Encerrar para todos' : 'Escolher tela ou janela'}
+            </button>
+            <button className="crew-soft" onClick={() => setSharePrompt(null)}>
+              Cancelar
+            </button>
+          </div>
+        </GameModal>
+      )}
+      {audioBlocked && (
+        <button className="audio-gate" onClick={() => void enableAudio()} type="button">
           <Icon name="audio" />
           <span>
-            <strong>Clique para ativar o áudio da call</strong>O navegador
-            bloqueou a reprodução automática.
+            <strong>Clique para ativar o áudio da call</strong>O navegador bloqueou a reprodução
+            automática.
           </span>
           <Icon name="chevron" />
         </button>
@@ -918,19 +1100,21 @@ export const CallScreen = ({
 
       {status === 'reconnecting' && (
         <div className="reconnect-banner" role="status">
-          <span className="spinner" /> Sinal instável. Tentando reconectar sem
-          sair da sala…
+          <span className="spinner" /> Sinal instável. Tentando reconectar sem sair da sala…
         </div>
       )}
-      {gamesOpen && <GameRecoveryStatus room={room} />}
+      {active && gamesOpen && <GameRecoveryStatus room={room} />}
 
       <GameParticipationContext.Provider value={gameParticipationUi}>
         <div className="call-workspace">
-          {gamesOpen && (
+          {active && gamesOpen && (
             <RoomGameStage
               active={active}
               activeSpeakerIds={snapshot.activeSpeakerIds}
               attention={attention}
+              seatedIds={
+                selectedGameState?.gameId ? selectedGameState.players.map((p) => p.identity) : []
+              }
               camerasVisible={gameCamerasVisible}
               heardCues={heardGameCues.current}
               kind={gameMode}
@@ -938,19 +1122,28 @@ export const CallScreen = ({
               onParticipantMenu={openParticipantMenu}
               participants={snapshot.participantMedia}
             >
-              <Suspense fallback={<div className="game-loading" role="status">Abrindo mesa…</div>}>
+              <Suspense
+                fallback={
+                  <div className="game-loading" role="status">
+                    Abrindo mesa…
+                  </div>
+                }
+              >
                 {gameMode === 'hub' ? (
                   <RoomGamesHub
+                    viracorActive={Boolean(viracorGame.state.gameId)}
+                    viracorPlayers={viracorGame.state.players.filter((p) => !p.away).length}
+                    onSelectViracor={() => setGameMode('viracor')}
+                    sintoniaActive={Boolean(sintoniaGame.state.gameId)}
+                    sintoniaPlayers={sintoniaGame.state.players.filter((p) => !p.away).length}
+                    onSelectSintonia={() => setGameMode('sintonia')}
                     odinActive={Boolean(odinGame.state.gameId)}
-                    odinPlayers={odinGame.state.players.filter(p => !p.away).length}
+                    odinPlayers={odinGame.state.players.filter((p) => !p.away).length}
                     onSelectOdin={() => setGameMode('odin')}
                     itoActive={Boolean(itoGame.state.gameId)}
                     itoPlayers={itoGame.state.players.length}
                     kiwiActive={Boolean(explodingKiwi.state.gameId)}
-                    kiwiPlayers={
-                      explodingKiwi.state.players.filter((player) => player.alive)
-                        .length
-                    }
+                    kiwiPlayers={explodingKiwi.state.players.filter((player) => player.alive).length}
                     trucoActive={Boolean(trucoGame.state.gameId)}
                     trucoPlayers={trucoGame.state.players.length}
                     mindActive={Boolean(mindGame.state.gameId)}
@@ -958,13 +1151,9 @@ export const CallScreen = ({
                     pokerActive={Boolean(pokerGame.state.gameId)}
                     pokerPlayers={pokerGame.state.players.length}
                     coupActive={Boolean(coupGame.state.gameId)}
-                    coupPlayers={
-                      coupGame.state.players.filter((p) => p.influence).length
-                    }
+                    coupPlayers={coupGame.state.players.filter((p) => p.influence).length}
                     codenamesActive={Boolean(codenamesGame.state.gameId)}
-                    codenamesPlayers={
-                      codenamesGame.state.players.filter((p) => p.team).length
-                    }
+                    codenamesPlayers={codenamesGame.state.players.filter((p) => p.team).length}
                     garticActive={Boolean(garticGame.state.gameId)}
                     garticPlayers={garticGame.state.players.length}
                     impostorActive={Boolean(impostorGame.state.gameId)}
@@ -980,9 +1169,26 @@ export const CallScreen = ({
                     onSelectCoup={() => setGameMode('coup')}
                     onSelectCodenames={() => setGameMode('codenames')}
                   />
+                ) : gameMode === 'viracor' ? (
+                  <ViracorStage
+                    game={{ ...viracorGame, start: () => startGame('viracor', viracorGame.start) }}
+                    participants={snapshot.participantMedia}
+                    onExit={() => setGamesOpen(false)}
+                    onOpenGameHub={() => setGameMode('hub')}
+                  />
+                ) : gameMode === 'sintonia' ? (
+                  <SintoniaStage
+                    game={{ ...sintoniaGame, start: () => startGame('sintonia', sintoniaGame.start) }}
+                    participants={snapshot.participantMedia}
+                    onExit={() => setGamesOpen(false)}
+                    onOpenGameHub={() => setGameMode('hub')}
+                  />
                 ) : gameMode === 'odin' ? (
                   <OdinStage
-                    game={{ ...odinGame, start: (settings) => startGame('odin', () => odinGame.start(settings)) }}
+                    game={{
+                      ...odinGame,
+                      start: (settings) => startGame('odin', () => odinGame.start(settings)),
+                    }}
                     participants={snapshot.participantMedia}
                     onExit={() => setGamesOpen(false)}
                     onOpenGameHub={() => setGameMode('hub')}
@@ -999,8 +1205,7 @@ export const CallScreen = ({
                       sketch={sketch}
                       game={{
                         ...garticGame,
-                        start: (settings) =>
-                          startGame('gartic', () => garticGame.start(settings)),
+                        start: (settings) => startGame('gartic', () => garticGame.start(settings)),
                       }}
                       participants={snapshot.participantMedia}
                       onExit={() => setGamesOpen(false)}
@@ -1018,8 +1223,7 @@ export const CallScreen = ({
                     <ImpostorStage
                       game={{
                         ...impostorGame,
-                        start: (settings) =>
-                          startGame('impostor', () => impostorGame.start(settings)),
+                        start: (settings) => startGame('impostor', () => impostorGame.start(settings)),
                       }}
                       participants={snapshot.participantMedia}
                       onExit={() => setGamesOpen(false)}
@@ -1030,8 +1234,7 @@ export const CallScreen = ({
                   <CodenamesStage
                     game={{
                       ...codenamesGame,
-                      start: (...args) =>
-                        startGame('codenames', () => codenamesGame.start(...args)),
+                      start: (...args) => startGame('codenames', () => codenamesGame.start(...args)),
                     }}
                     onExit={() => setGamesOpen(false)}
                     onOpenGameHub={() => setGameMode('hub')}
@@ -1041,8 +1244,7 @@ export const CallScreen = ({
                   <CoupStage
                     game={{
                       ...coupGame,
-                      start: (...args) =>
-                        startGame('coup', () => coupGame.start(...args)),
+                      start: (...args) => startGame('coup', () => coupGame.start(...args)),
                     }}
                     onExit={() => setGamesOpen(false)}
                     onOpenGameHub={() => setGameMode('hub')}
@@ -1052,8 +1254,7 @@ export const CallScreen = ({
                   <PokerStage
                     game={{
                       ...pokerGame,
-                      start: (...args) =>
-                        startGame('poker', () => pokerGame.start(...args)),
+                      start: (...args) => startGame('poker', () => pokerGame.start(...args)),
                     }}
                     onExit={() => setGamesOpen(false)}
                     onOpenGameHub={() => setGameMode('hub')}
@@ -1063,8 +1264,7 @@ export const CallScreen = ({
                   <ExplodingKiwiStage
                     game={{
                       ...explodingKiwi,
-                      start: (...args) =>
-                        startGame('kiwi', () => explodingKiwi.start(...args)),
+                      start: (...args) => startGame('kiwi', () => explodingKiwi.start(...args)),
                     }}
                     onExit={() => setGamesOpen(false)}
                     onOpenGameHub={() => setGameMode('hub')}
@@ -1094,8 +1294,7 @@ export const CallScreen = ({
                   <ItoGameStage
                     game={{
                       ...itoGame,
-                      start: (...args) =>
-                        startGame('ito', () => itoGame.start(...args)),
+                      start: (...args) => startGame('ito', () => itoGame.start(...args)),
                     }}
                     onExit={() => setGamesOpen(false)}
                     onOpenGameHub={() => setGameMode('hub')}
@@ -1114,26 +1313,29 @@ export const CallScreen = ({
               onParticipantMenu={openParticipantMenu}
               participants={snapshot.participantMedia}
               screenOutputId={devices.preferences.screenOutputId}
-              visible={!gamesOpen}
+              ref={screenStage}
+              visible={active && !gamesOpen}
+              onRestore={() => {
+                onNavigateCall?.()
+                setGamesOpen(false)
+                setChatOpen(false)
+                setMusicOpen(false)
+              }}
+              onStopSharing={() => setSharePrompt('stop')}
             />
           </div>
         </div>
 
-        {gamesOpen &&
-          gameParticipationOpen &&
-          gameParticipationUi &&
-          selectedGameState && (
-            <GameParticipationPanel
-              active={Boolean(selectedGameState.gameId)}
-              activeIds={selectedGameState.players.map(
-                (player) => player.identity,
-              )}
-              kind={gameParticipationUi.kind}
-              onClose={() => setGameParticipationOpen(false)}
-              participants={snapshot.participantMedia}
-              participation={gameParticipation}
-            />
-          )}
+        {active && gamesOpen && gameParticipationOpen && gameParticipationUi && selectedGameState && (
+          <GameParticipationPanel
+            active={Boolean(selectedGameState.gameId)}
+            activeIds={selectedGameState.players.map((player) => player.identity)}
+            kind={gameParticipationUi.kind}
+            onClose={() => setGameParticipationOpen(false)}
+            participants={snapshot.participantMedia}
+            participation={gameParticipation}
+          />
+        )}
       </GameParticipationContext.Provider>
 
       {participantsOpen && (
@@ -1175,16 +1377,14 @@ export const CallScreen = ({
           onDisconnect={
             accountRole === 'owner' && !selectedParticipant.isLocal
               ? () => {
-                  const target = room.remoteParticipants.get(
-                    selectedParticipant.id,
-                  )
+                  const target = room.remoteParticipants.get(selectedParticipant.id)
                   if (target?.sid)
                     setDisconnectTarget({
                       identity: target.identity,
                       sid: target.sid,
                       name: selectedParticipant.name,
                     })
-                  else setModerationNotice('Essa pessoa já saiu da call.')
+                  else setCallNotice('Essa pessoa já saiu da call.')
                   setParticipantMenu(null)
                 }
               : undefined
@@ -1199,20 +1399,13 @@ export const CallScreen = ({
         <ParticipantDisconnectDialog
           name={disconnectTarget.name}
           connected={
-            room.remoteParticipants.get(disconnectTarget.identity)?.sid ===
-            disconnectTarget.sid
+            room.remoteParticipants.get(disconnectTarget.identity)?.sid === disconnectTarget.sid
           }
           onClose={() => setDisconnectTarget(null)}
           onConfirm={async () => {
-            await disconnectCallParticipant(
-              roomCode,
-              disconnectTarget.identity,
-              disconnectTarget.sid,
-            )
+            await disconnectCallParticipant(roomCode, disconnectTarget.identity, disconnectTarget.sid)
             setDisconnectTarget(null)
-            setModerationNotice(
-              `${disconnectTarget.name} foi desconectado da call.`,
-            )
+            setCallNotice(`${disconnectTarget.name} foi desconectado da call.`)
           }}
         />
       )}
@@ -1230,6 +1423,7 @@ export const CallScreen = ({
       {createPortal(
         <MusicPanel
           music={music}
+          listenRequest={target?.action === 'music' && target.senderId ? target : undefined}
           deafened={deafened}
           onClose={() => setMusicOpen(false)}
           onOpen={() => {
@@ -1242,16 +1436,11 @@ export const CallScreen = ({
       )}
 
       <div className="call-notices" aria-live="polite">
-        {moderationNotice && (
-          <Notice onClose={() => setModerationNotice('')}>
-            {moderationNotice}
-          </Notice>
-        )}
+        {callNotice && <Notice onClose={() => setCallNotice('')}>{callNotice}</Notice>}
         {microphoneError && (
           <Notice
             actionLabel={
-              window.fordKallDesktop?.platform === 'win32' &&
-              microphoneError.includes('Permissão')
+              window.fordKallDesktop?.platform === 'win32' && microphoneError.includes('Permissão')
                 ? 'Abrir permissões'
                 : undefined
             }
@@ -1308,13 +1497,7 @@ export const CallScreen = ({
             onClick={() => void toggleMicrophone()}
           />
           <ControlButton
-            detail={
-              cameraBusy
-                ? 'Aguarde'
-                : cameraEnabled
-                  ? 'Câmera ligada'
-                  : 'Câmera desligada'
-            }
+            detail={cameraBusy ? 'Aguarde' : cameraEnabled ? 'Câmera ligada' : 'Câmera desligada'}
             disabled={cameraBusy || status === 'reconnecting'}
             error={Boolean(cameraError)}
             icon={cameraEnabled ? 'camera' : 'cameraOff'}
@@ -1345,14 +1528,8 @@ export const CallScreen = ({
             }
             disabled={screenShare.isStarting || status === 'reconnecting'}
             icon="screen"
-            label={
-              screenShare.isSharing ? 'Parar transmissão' : 'Compartilhar tela'
-            }
-            onClick={() =>
-              void (screenShare.isSharing
-                ? screenShare.stop()
-                : screenShare.start())
-            }
+            label={screenShare.isSharing ? 'Parar transmissão' : 'Compartilhar tela'}
+            onClick={() => setSharePrompt(screenShare.isSharing ? 'stop' : 'start')}
           />
           <ControlButton
             detail="Áudio e qualidade"
@@ -1377,7 +1554,10 @@ export const CallScreen = ({
         <SettingsModal
           room={room}
           performanceMode={performanceMode}
-          onPerformanceModeChange={(mode: PerformanceMode) => { setPerformanceMode(mode); savePerformanceMode(mode) }}
+          onPerformanceModeChange={(mode: PerformanceMode) => {
+            setPerformanceMode(mode)
+            savePerformanceMode(mode)
+          }}
           callSoundsEnabled={callSoundsEnabled}
           devices={devices}
           gameOverlayEnabled={gameOverlayEnabled}

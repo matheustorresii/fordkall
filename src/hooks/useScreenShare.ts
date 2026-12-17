@@ -52,6 +52,7 @@ export const useScreenShare = (room: Room, quality: StreamQualityId) => {
   const [error, setError] = useState('')
   const requestRef = useRef(0)
   const pendingRef = useRef(false)
+  const restorePickerRef = useRef<(() => void) | null>(null)
 
   const syncState = useCallback(() => {
     setIsSharing(room.localParticipant.isScreenShareEnabled)
@@ -72,6 +73,8 @@ export const useScreenShare = (room: Room, quality: StreamQualityId) => {
   useEffect(
     () => () => {
       requestRef.current += 1
+      restorePickerRef.current?.()
+      restorePickerRef.current = null
       if (room.localParticipant.isScreenShareEnabled) {
         void room.localParticipant.setScreenShareEnabled(false).catch(() => undefined)
       }
@@ -81,16 +84,16 @@ export const useScreenShare = (room: Room, quality: StreamQualityId) => {
 
   const clearError = useCallback(() => setError(''), [])
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (): Promise<boolean> => {
     if (!isSupported) {
       setError('Este navegador móvel não oferece compartilhamento de tela para páginas web. Você ainda pode assistir às transmissões e usar a câmera.')
-      return
+      return false
     }
 
     if (pendingRef.current) {
       setIsStarting(false)
       setError('O seletor de tela anterior ainda está aberto. Feche-o ou pressione Esc antes de tentar novamente.')
-      return
+      return false
     }
 
     const requestId = ++requestRef.current
@@ -102,6 +105,7 @@ export const useScreenShare = (room: Room, quality: StreamQualityId) => {
     const restoreDisplayMedia = isDesktopApp
       ? () => undefined
       : preferIsolatedWindowAudio()
+    restorePickerRef.current = restoreDisplayMedia
     const shareOperation = room.localParticipant.setScreenShareEnabled(
       true,
       {
@@ -140,18 +144,21 @@ export const useScreenShare = (room: Room, quality: StreamQualityId) => {
       }),
     ])
     restoreDisplayMedia()
+    restorePickerRef.current = null
+    window.clearTimeout(timeoutId)
 
-    if (outcome.kind === 'timeout') {
-      setIsStarting(false)
-      setError(
-        isDesktopApp
-          ? 'O seletor do Ford Kall não concluiu a captura. Feche a janela de seleção e tente novamente.'
-          : 'O Chrome não concluiu o seletor de tela. Feche a janela de seleção ou pressione Esc; o botão já foi liberado.',
-      )
+    if (outcome.kind === 'timeout' || requestRef.current !== requestId) {
+      if (requestRef.current === requestId) {
+        setIsStarting(false)
+        setError(
+          isDesktopApp
+            ? 'O seletor do Ford Kall não concluiu a captura. Feche a janela de seleção e tente novamente.'
+            : 'O navegador não concluiu a captura. Feche a janela de seleção ou pressione Esc e tente novamente.',
+        )
+      }
 
-      // Browsers do not expose a way to cancel a getDisplayMedia prompt. If it
-      // eventually resolves, immediately unpublish it so a timed-out request
-      // never starts sharing as a surprise.
+      // A system picker can outlive a timeout or the call itself. If the user
+      // completes it later, unpublish the stale capture immediately.
       void shareOperation
         .then(async () => {
           if (room.localParticipant.isScreenShareEnabled) {
@@ -163,13 +170,10 @@ export const useScreenShare = (room: Room, quality: StreamQualityId) => {
           pendingRef.current = false
           if (requestRef.current === requestId) syncState()
         })
-      return
+      return false
     }
 
-    window.clearTimeout(timeoutId)
     pendingRef.current = false
-    if (requestRef.current !== requestId) return
-
     if (outcome.kind === 'success') {
       syncState()
     } else {
@@ -186,6 +190,7 @@ export const useScreenShare = (room: Room, quality: StreamQualityId) => {
     }
 
     setIsStarting(false)
+    return outcome.kind === 'success' && room.localParticipant.isScreenShareEnabled
   }, [isSupported, quality, room, syncState])
 
   const stop = useCallback(async () => {

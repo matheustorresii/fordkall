@@ -102,6 +102,7 @@ export function useRoomOdin(room: Room, participation?: RoomGameParticipation) {
       }
       try {
         if (command.type === 'reset') {
+          if (gameStartError('odin', sender, participation)) return 'Só quem organiza pode encerrar a partida.'
           if (command.gameId !== current.gameId) return 'Essa partida já mudou.'
           engineRef.current = null
           context.commit(() => emptyOdinState(room.localParticipant.identity))

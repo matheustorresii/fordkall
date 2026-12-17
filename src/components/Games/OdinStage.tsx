@@ -1,3 +1,4 @@
+import { useGameAccess } from './GameParticipationContext'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import type { ParticipantMedia } from '../../types'
 import type { useRoomOdin } from '../../hooks/useRoomOdin'
@@ -45,8 +46,10 @@ export const OdinStage = ({
   onExit,
   onOpenGameHub,
 }: Props) => {
-  const { state, hand } = game
-  const localId = participants.find((p) => p.isLocal)?.id || ''
+  const { participating, canManage, canStart } = useGameAccess()
+  const { state } = game
+  const hand = participating ? game.hand : []
+  const localId = participating ? participants.find((p) => p.isLocal)?.id || '' : ''
   const me = state.players.find((p) => p.identity === localId)
   const myTurn = state.phase === 'playing' && state.current === localId
   const [modal, setModal] = useState<
@@ -129,6 +132,7 @@ export const OdinStage = ({
     >
       <GameHud
         title="ODIN"
+        onEnd={state.gameId && canManage ? () => setModal('end') : undefined}
         subtitle={
           state.gameId
             ? `Mão ${state.handNumber} · ${state.settings.singleHand ? 'mão única' : `${state.settings.pointLimit} pontos`}`
@@ -206,10 +210,7 @@ export const OdinStage = ({
               <GameSeat
                 key={p.identity}
                 name={p.name}
-                avatar={
-                  participants.find((person) => person.id === p.identity)
-                    ?.avatarDataUrl
-                }
+                identity={p.identity}
                 cards={p.cardsRemaining}
                 index={index}
                 total={seats.length}
@@ -272,7 +273,7 @@ export const OdinStage = ({
                     <button
                       className="game-action game-action--primary"
                       disabled={
-                        game.participantCount < 2 || game.participantCount > 6
+                        !canStart || game.participantCount < 2 || game.participantCount > 6
                       }
                       onClick={() => game.start(state.settings)}
                       type="button"
@@ -282,6 +283,7 @@ export const OdinStage = ({
                   ) : (
                     <button
                       className="game-action"
+                      disabled={!me || me.away}
                       onClick={() => game.nextHand()}
                       type="button"
                     >
@@ -378,15 +380,6 @@ export const OdinStage = ({
                 >
                   {sort === 'clan' ? 'Por cor' : 'Por número'}{' '}
                   <Icon name="controls" />
-                </button>
-                <button
-                  aria-label="Encerrar partida de ODIN"
-                  className="game-icon-button"
-                  onClick={() => setModal('end')}
-                  title="Encerrar partida"
-                  type="button"
-                >
-                  <Icon name="x" />
                 </button>
               </div>
             </div>
@@ -724,8 +717,7 @@ export const OdinStage = ({
             <button
               className="game-action game-action--danger"
               onClick={() => {
-                game.reset()
-                setModal(null)
+                if (game.reset()) setModal(null)
               }}
               type="button"
             >

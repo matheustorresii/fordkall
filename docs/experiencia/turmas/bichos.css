@@ -1,0 +1,178 @@
+#kall-turmas {
+  /* A borda distingue seu avatar quando um amigo usa o mesmo bichinho. */
+  .portrait.bicho-meu::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow:
+      inset 0 0 0 clamp(1.5px, calc(var(--size) * 0.045), 3px) var(--pop),
+      inset 0 0 0 clamp(2.5px, calc(var(--size) * 0.065), 5px) var(--paper);
+  }
+  .portrait.bicho-meu i {
+    z-index: 1;
+  }
+  .sheet .bicho-perfil {
+    gap: 11px;
+    .soft {
+      flex: none;
+      padding-inline: 12px;
+    }
+    small {
+      margin-top: 2px;
+    }
+  }
+  .sheet .bicho-previa {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 19px;
+    border-radius: 19px;
+    padding: 17px 10px;
+    background:
+      radial-gradient(circle, color-mix(in srgb, var(--highlight) 24%, transparent) 1px, transparent 1.3px)
+        0 0/12px 12px,
+      var(--side);
+    position: relative;
+    isolation: isolate;
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      background: linear-gradient(90deg, transparent, var(--side) 22% 78%, transparent);
+    }
+    .portrait {
+      box-shadow:
+        0 0 0 4px var(--paper),
+        0 5px 13px #170f2429;
+    }
+    small,
+    strong {
+      display: block;
+    }
+    small {
+      font-weight: 600;
+    }
+    strong {
+      font-size: 19px;
+      letter-spacing: -0.03em;
+    }
+    button {
+      color: var(--highlight);
+      margin: 0 0 -6px -4px;
+      padding: 0 4px;
+      min-height: 42px;
+      gap: 5px;
+      font-weight: 650;
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+  }
+  .sheet .bicho-grade {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 9px;
+    .bicho-item {
+      position: relative;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px 5px 8px;
+      font-size: 13px;
+      border-radius: 16px;
+      background: var(--side);
+      border: 1px solid var(--line);
+      &:hover {
+        background: var(--tint);
+        border-color: var(--dim);
+      }
+      &[aria-pressed='true'] {
+        background: color-mix(in srgb, var(--pop) 12%, var(--paper));
+        border-color: var(--highlight);
+        box-shadow: inset 0 0 0 1px var(--highlight);
+        font-weight: 730;
+      }
+      > span {
+        width: min(100%, 54px);
+        height: auto;
+        aspect-ratio: 1;
+      }
+      > i {
+        position: absolute;
+        right: 1px;
+        top: 1px;
+        display: grid;
+        place-items: center;
+        width: 22px;
+        aspect-ratio: 1;
+        background: var(--main);
+        color: var(--over);
+        border: 2px solid var(--paper);
+        border-radius: 50%;
+        svg {
+          stroke-width: 3;
+        }
+      }
+    }
+    .bicho-sorteio {
+      background: transparent;
+      color: var(--highlight);
+      border: 1px dashed currentColor;
+      span {
+        display: grid;
+        place-items: center;
+      }
+    }
+  }
+  .sheet .bicho-fim {
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    gap: 10px;
+    button {
+      padding-inline: 8px;
+    }
+    .primary:disabled {
+      background: var(--tint);
+      color: var(--dim);
+      opacity: 1;
+    }
+  }
+  @container turmas (max-width: 390px) {
+    .sheet .bicho-perfil {
+      gap: 8px;
+      .soft {
+        padding-inline: 9px;
+        font-size: 13px;
+        svg {
+          display: none;
+        }
+      }
+      small {
+        font-size: 12px;
+        white-space: normal;
+      }
+    }
+    .sheet .bicho-grade {
+      gap: 6px;
+      .bicho-item {
+        font-size: clamp(10px, 3.3cqi, 12px);
+        padding: 7px 3px;
+      }
+    }
+    .sheet .bicho-previa {
+      gap: 12px;
+      .portrait {
+        width: 22cqi;
+        height: 22cqi;
+      }
+      strong {
+        font-size: 16px;
+      }
+      button {
+        font-size: 13px;
+      }
+    }
+  }
+}

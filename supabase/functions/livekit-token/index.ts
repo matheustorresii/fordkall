@@ -116,6 +116,18 @@ Deno.serve(async (request) => {
     if (!roomName || roomName.length > 64)
       throw new HttpError(400, 'INVALID_ROOM')
 
+    // Group links identify a room, but only its members can receive a token.
+    if (/^FKT-[A-F0-9]{32}$/.test(roomName)) {
+      const { data: group, error } = await admin
+        .from('call_groups')
+        .select('room_code')
+        .eq('room_code', roomName)
+        .contains('member_ids', [user.id])
+        .maybeSingle()
+      if (error) throw error
+      if (!group) throw new HttpError(403, 'GROUP_MEMBERSHIP_REQUIRED')
+    }
+
     const backends = loadLiveKitBackends()
     if (backends.length === 0) {
       throw new HttpError(503, 'LIVEKIT_NOT_CONFIGURED')
@@ -372,6 +384,7 @@ Deno.serve(async (request) => {
         avatarDataUrl: profile.avatar_data_url || undefined,
         bio: profile.bio || undefined,
         appearance: {
+          animalIndex: parseInt(user.id.slice(0, 8), 16) % 7,
           nameColor: profile.name_color,
           nameFont: profile.name_font,
           theme: profile.profile_theme,

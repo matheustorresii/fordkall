@@ -118,7 +118,6 @@ export const useRoomPartyGame = (
     ) => {
       const current = ctx.state,
         members = gameMembers(room, kind, participation)
-          .slice(0, 12)
           .map((p) => ({
             identity: p.identity,
             name: (p.name || p.identity).slice(0, 80),
@@ -146,7 +145,7 @@ export const useRoomPartyGame = (
           if (error) return error
           if (!members.some((p) => p.identity === sender))
             return 'Você está só assistindo.'
-          if (kind === 'impostor' && current.phase !== 'lobby' && current.phase !== 'result')
+          if (current.phase !== 'lobby' && current.phase !== (kind === 'impostor' ? 'result' : 'finished'))
             return 'Encerre a rodada atual antes de começar outra.'
           return save(
             kind === 'gartic'

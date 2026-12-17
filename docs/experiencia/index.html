@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Ford Kall · Estudo de experiência</title>
+    <link rel="icon" href="../../public/favicon.svg" />
+    <link rel="stylesheet" href="interface.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #09090c;
+        font: 13px system-ui;
+        color: #b2b2c1;
+        color-scheme: dark;
+      }
+      #demo {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 8px 14px;
+        border-bottom: 1px solid #25262e;
+        min-height: 48px;
+      }
+      #demo small {
+        font-size: 12px;
+        letter-spacing: 0.02em;
+      }
+      #demo button,
+      #demo select {
+        font: inherit;
+        border: 1px solid #31323b;
+        border-radius: 8px;
+        background: #1a1b21;
+        color: #eeeef2;
+        padding: 6px 10px;
+        cursor: pointer;
+      }
+      #demo button[aria-pressed='true'] {
+        background: #333541;
+      }
+      #demo label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      #demo a {
+        color: inherit;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      #fk {
+        --min: calc(100dvh - 49px);
+        margin: auto;
+      }
+      #fk.phone {
+        max-width: 390px;
+        --min: min(844px, calc(100dvh - 49px));
+        box-shadow: 0 0 0 1px #272830;
+      }
+      #fk.phone .app {
+        height: var(--min);
+        overflow: auto;
+      }
+      @media (max-width: 730px) {
+        #demo {
+          justify-content: space-between;
+          gap: 6px;
+        }
+        #demo span,
+        #demo button {
+          display: none;
+        }
+        #demo small {
+          font-size: 11px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header id="demo">
+      <a href="turmas/index.html">Ver Turmas</a>
+      <small>Protótipo · dados fictícios</small>
+      <label
+        ><span>Ver tela</span
+        ><select aria-label="Ver tela">
+          <option value="salas">Salas</option>
+          <option value="acesso">Acesso pelo site</option>
+          <option value="convite">Convite recebido</option>
+          <option value="entrada">Antes de entrar</option>
+          <option value="call">Call</option>
+          <option value="jogos">Jogos</option>
+          <option value="musica">Música</option>
+          <option value="conversas">Conversas</option>
+          <option value="pessoas">Pessoas</option>
+          <option value="ajustes">Áudio e vídeo</option>
+          <option value="vazio">Sem salas ativas</option>
+        </select></label
+      >
+      <button type="button" aria-pressed="false">Ver no celular</button>
+    </header>
+    <div id="fk" lang="pt-BR" aria-label="Ford Kall"></div>
+    <script src="interface.js"></script>
+  </body>
+</html>

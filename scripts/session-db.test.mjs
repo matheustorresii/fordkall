@@ -1,9 +1,11 @@
 // Disposable local PostgreSQL only. No production secrets, users or rooms.
 import assert from 'node:assert/strict'
-import { readFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs'
+import { readFileSync, readdirSync, mkdtempSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 const bin = process.env.FK_POSTGRES_BIN || '/opt/homebrew/opt/postgresql@17/bin'
 assert.ok(
   existsSync(join(bin, 'initdb')),
@@ -19,24 +21,236 @@ const run = (name, args, input) => {
   assert.equal(result.status, 0, `${name}: ${result.stderr || result.stdout}`)
   return result.stdout
 }
-const sql = (input) =>
-  run(
-    'psql',
-    [
-      '-h',
-      dir,
-      '-p',
-      '65438',
-      '-U',
-      'postgres',
-      '-d',
-      'postgres',
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-q',
-    ],
-    input,
-  )
+const psqlArgs = (database) => [
+  '-X', '-h', dir, '-p', '65438', '-U', 'postgres', '-d', database, '-v', 'ON_ERROR_STOP=1', '-q',
+]
+const sql = (input, database = 'postgres') => run('psql', psqlArgs(database), input)
+
+async function testConcurrentTables(groupsSql) {
+  const a = { user: randomUUID(), session: randomUUID() }
+  const b = { user: randomUUID(), session: randomUUID() }
+  const poker = 'ford-kall.poker.v2'
+  const odin = 'ford-kall.odin.v1'
+  const participation = 'ford-kall.game-participation.v1'
+  const login = ({ user }) => `set role authenticated; select set_config('request.jwt.claim.sub','${user}',false);`
+  const claim = (room, topic, who) => `select public.claim_game_checkpoint('${room}','${topic}','${who.session}');`
+  const checkpoint = (room, topic, who, revision, gameId, epoch = 1, privateState = { secrets: {} }) => {
+    const state = { controllerIdentity: who.user, revision, gameId, phase: gameId ? 'playing' : 'lobby' }
+    return `public.save_game_checkpoint('${room}','${topic}','${who.session}',${epoch},
+      '${JSON.stringify(state)}','${JSON.stringify(privateState)}')`
+  }
+  const save = (...args) => `select ${checkpoint(...args)};`
+  groupsSql(`insert into auth.users(id,email,raw_user_meta_data) values
+    ('${a.user}','table-a@fordkall.invalid','{"display_name":"Table A"}'),
+    ('${b.user}','table-b@fordkall.invalid','{"display_name":"Table B"}');`)
+
+  const writer = (name, who, statement) => {
+    const child = spawn(join(bin, 'psql'), psqlArgs('ford_groups'), {
+      stdio: ['pipe', 'ignore', 'pipe'], timeout: 15000,
+    })
+    let error = ''
+    child.stderr.on('data', chunk => { error += chunk })
+    const done = new Promise(resolve => child.once('close', status => resolve({ status, error })))
+    child.stdin.write(`set application_name = '${name}'; ${login(who)} begin; ${statement}\n`)
+    return { child, done }
+  }
+  // Observe actual server state instead of assuming a sleep is long enough to make two calls overlap.
+  const waitFor = async (writer, condition) => {
+    const deadline = Date.now() + 5000
+    while (!groupsSql(`select 'observed' where exists (${condition});`).includes('observed')) {
+      const ended = await Promise.race([writer.done, delay(20)])
+      assert.ok(!ended, `Expected a pending write. PostgreSQL finished early: ${JSON.stringify(ended)}`)
+      assert.ok(Date.now() < deadline, `No overlapping PostgreSQL transactions: ${condition}`)
+    }
+  }
+  for (const commit of [true, false]) {
+    const room = commit ? 'FK-TEST-COMMIT' : 'FK-TEST-ROLLBACK'
+    groupsSql(`
+      insert into public.call_rooms(code,is_private,created_by) values ('${room}',false,'${a.user}');
+      insert into public.livekit_token_issuances(user_id,room_name,connection_succeeded,room_seen_at)
+        values ('${a.user}','${room}',true,now()),('${b.user}','${room}',true,now());
+      ${login(a)} ${claim(room, poker, a)}
+      ${login(b)} ${claim(room, odin, b)} ${save(room, odin, b, 0, '')}
+    `)
+    const first = writer('table_a', a, save(room, poker, a, 1, randomUUID()))
+    let second
+    try {
+      await waitFor(first, `select 1 from pg_stat_activity where application_name='table_a'
+        and state='idle in transaction' and query like '%save_game_checkpoint%'`)
+      second = writer('table_b', b, save(room, odin, b, 1, randomUUID()))
+      second.child.stdin.end('commit;\n')
+      await waitFor(second, `select 1 from pg_stat_activity a, pg_stat_activity b
+        where a.application_name='table_a' and b.application_name='table_b'
+          and a.pid = any(pg_blocking_pids(b.pid))`)
+    } finally {
+      first.child.stdin.end(commit ? 'commit;\n' : 'rollback;\n')
+    }
+    const [left, right] = await Promise.all([first.done, second.done])
+    assert.equal(left.status, 0, left.error)
+    if (commit) {
+      assert.notEqual(right.status, 0)
+      assert.match(right.error, /GAME_TABLE_BUSY/)
+    } else assert.equal(right.status, 0, right.error)
+    const active = groupsSql(`select topic from public.room_game_checkpoints
+      where room_code='${room}' and public_state->>'gameId' <> '';`)
+    assert.ok(active.includes(commit ? poker : odin))
+    assert.ok(!active.includes(commit ? odin : poker))
+  }
+
+  const room = 'FK-TEST-COMMIT'
+  const nextHand = randomUUID()
+  const attempt = checkpoint(room, odin, b, 1, randomUUID())
+  groupsSql(`
+    ${login(a)} ${save(room, poker, a, 2, nextHand)}
+    ${login(b)} ${claim(room, participation, b)} ${save(room, participation, b, 1, '')}
+    reset role;
+    update public.room_game_checkpoints set lease_until=now()-interval '1 second'
+      where room_code='${room}' and topic='${poker}';
+    ${login(b)}
+    do $$ begin
+      perform ${attempt};
+      raise exception 'A disconnected table lost its seat before recovery';
+    exception when raise_exception then if sqlerrm <> 'GAME_TABLE_BUSY' then raise; end if; end $$;
+    ${claim(room, poker, b)} ${save(room, poker, b, 3, nextHand, 2)}
+    ${save(room, poker, b, 4, '', 2)}
+    select ${attempt};
+    reset role;
+    update public.room_game_checkpoints set expires_at=now()-interval '1 second'
+      where room_code='FK-TEST-ROLLBACK' and topic='${odin}';
+    ${login(a)} ${save('FK-TEST-ROLLBACK', poker, a, 1, randomUUID())}
+  `)
+  console.log('PASS two PostgreSQL writers, commit, rollback, isolated rooms, hand change, takeover, reset and expiry')
+
+  // Even a successful LiveKit connection must not grant access after membership is lost.
+  const outsider = { user: randomUUID(), session: randomUUID() }
+  const group = groupsSql(`${login(a)}
+    select public.create_call_group('Turma de teste', array['${b.user}'::uuid], 0, false);
+  `).match(/FKT-[0-9A-F]{32}/)?.[0]
+  assert.ok(group, 'No protected room created')
+  const privateState = {
+    secrets: { [a.user]: ['AS', 'AH'], [b.user]: ['KS', 'KH'] },
+    authority: { deck: ['2S', '2H'] },
+  }
+  groupsSql(`
+    insert into auth.users(id,email,raw_user_meta_data)
+      values ('${outsider.user}','table-c@fordkall.invalid','{"display_name":"Table C"}');
+    insert into public.livekit_token_issuances(user_id,room_name,connection_succeeded,room_seen_at)
+      values ('${a.user}','${group}',true,now()), ('${b.user}','${group}',true,now()),
+             ('${outsider.user}','${group}',true,now());
+    ${login(a)} ${claim(group, poker, a)} ${save(group, poker, a, 1, randomUUID(), 1, privateState)}
+    do $$ declare checkpoint jsonb; begin
+      checkpoint := public.list_game_checkpoints('${group}','${a.session}')->0;
+      if checkpoint->'payload' is distinct from '${JSON.stringify(privateState)}'::jsonb
+        then raise exception 'Group controller lost its private deck'; end if;
+    end $$;
+    ${login(b)}
+    do $$ declare checkpoint jsonb; begin
+      checkpoint := public.list_game_checkpoints('${group}','${b.session}')->0;
+      if checkpoint->'ownPrivate' is distinct from '["KS","KH"]'::jsonb
+        or checkpoint->'payload' is distinct from 'null'::jsonb
+        then raise exception 'Group member must only receive their own hand'; end if;
+    end $$;
+    ${login(outsider)}
+    do $$ begin
+      perform public.list_game_checkpoints('${group}','${outsider.session}');
+      raise exception 'A LiveKit record alone allowed a non-member to read the table';
+    exception when raise_exception then if sqlerrm <> 'GAME_ROOM_REQUIRED' then raise; end if; end $$;
+  `)
+  console.log('PASS protected room, private deck, individual hands and non-member rejection with a LiveKit record')
+}
+
+function testLargeTables(groupsSql) {
+  const a = randomUUID(), b = randomUUID()
+  const first = randomUUID(), next = randomUUID()
+  const topics = [
+    'poker.v2', 'coup.v2', 'truco-mineiro.v3', 'codenames.v3', 'ito.v4',
+    'the-mind.v2', 'exploding-kiwi.v2', 'gartic.v1', 'impostor.v1', 'odin.v1',
+    'game-participation.v1', 'viracor.v1', 'sintonia.v1',
+  ].map(name => `'ford-kall.${name}'`)
+  // Include the participation topic and prove each of the 13 active leases was renewed.
+  const claimAll = (session, epoch) => `
+    do $$ declare
+      topics text[] := array[${topics}];
+      topic text; value jsonb; renewed jsonb;
+    begin
+      foreach topic in array topics loop
+        value := public.claim_game_checkpoint(current_setting('qa.room'),topic,'${session}');
+        if value->>'owns' is distinct from 'true' or value->>'epoch' is distinct from '${epoch}'
+          then raise exception 'Failed to claim % for epoch ${epoch}', topic; end if;
+      end loop;
+      renewed := public.renew_game_checkpoints(current_setting('qa.room'),'${session}',topics);
+      if (select count(distinct item->>'topic') from jsonb_array_elements(renewed) item
+          where item->>'topic'=any(topics) and (item->>'leaseUntil')::timestamptz>now()) <> 13
+        then raise exception 'Incomplete lease renewal'; end if;
+      begin
+        -- A duplicate keeps every topic valid while exceeding the maximum batch size.
+        perform public.renew_game_checkpoints(current_setting('qa.room'),'${session}',array_append(topics,topics[1]));
+        raise exception '14 leases accepted';
+      exception when raise_exception then if sqlerrm <> 'INVALID_GAME_TOPIC' then raise; end if; end;
+    end $$;`
+  groupsSql(`
+    insert into auth.users(id,email,raw_user_meta_data) values
+      ('${a}','large-a@fordkall.invalid','{"display_name":"Large A"}'),
+      ('${b}','large-b@fordkall.invalid','{"display_name":"Large B"}');`)
+  for (const kind of ['viracor', 'sintonia']) {
+    const topic = `ford-kall.${kind}.v1`
+    const state = { controllerIdentity: a, gameId: randomUUID(), phase: 'playing', revision: 1 }
+    const secrets = kind === 'viracor'
+      ? { [a]: { hand: [{ id: 'v0', color: 'red', value: 0 }] }, [b]: { hand: [{ id: 'v1', color: 'red', value: 1 }] } }
+      : { [a]: { stepId: 'round-1', choice: 0 }, [b]: { stepId: 'round-1', choice: 1 } }
+    const payload = { secrets, authority: { state, secrets, deck: ['unrevealed'] } }
+    groupsSql(`
+      set role authenticated;
+      select set_config('request.jwt.claim.sub','${a}',false);
+      select set_config('qa.room',public.create_call_group('Mesa ${kind}',array['${b}'::uuid]),false);
+      insert into public.group_messages(room_code,sender_id,body,activity)
+        values(current_setting('qa.room'),auth.uid(),'Vamos jogar?','${kind}');
+      do $$ begin
+        insert into public.group_messages(room_code,sender_id,body,activity)
+          values(current_setting('qa.room'),auth.uid(),'Convite inválido','unknown');
+        raise exception 'Unknown game invitation accepted';
+      exception when check_violation then
+        if sqlerrm not like '%call_activity_check%' then raise; end if;
+      end $$;
+      reset role;
+      insert into public.livekit_token_issuances(user_id,room_name,connection_succeeded,room_seen_at)
+        values ('${a}',current_setting('qa.room'),true,now()), ('${b}',current_setting('qa.room'),true,now());
+      set role authenticated;
+      ${claimAll(first, 1)}
+      do $$ begin
+        perform public.claim_game_checkpoint(current_setting('qa.room'),'ford-kall.unknown.v1','${first}');
+        raise exception 'Unknown game topic accepted';
+      exception when raise_exception then if sqlerrm <> 'INVALID_GAME_TOPIC' then raise; end if; end $$;
+      select public.save_game_checkpoint(current_setting('qa.room'),'${topic}','${first}',1,
+        '${JSON.stringify(state)}','${JSON.stringify(payload)}');
+      select set_config('request.jwt.claim.sub','${b}',false);
+      do $$ declare value jsonb; begin
+        if not exists(select from public.group_messages where room_code=current_setting('qa.room') and activity='${kind}')
+          then raise exception 'Missing ${kind} invitation'; end if;
+        value := public.claim_game_checkpoint(current_setting('qa.room'),'${topic}','${next}');
+        if value->>'owns' is distinct from 'false' or value->'payload' is distinct from 'null'::jsonb
+          or value->'ownPrivate' is distinct from '${JSON.stringify(secrets[b])}'::jsonb
+          then raise exception 'Incorrect ${kind} private data for a participant'; end if;
+      end $$;
+      reset role;
+      update public.room_game_checkpoints set lease_until=now()-interval '1 second'
+        where room_code=current_setting('qa.room');
+      set role authenticated;
+      ${claimAll(next, 2)}
+      do $$ declare value jsonb; begin
+        select item into value from jsonb_array_elements(public.list_game_checkpoints(current_setting('qa.room'),'${next}')) item
+          where item->>'topic'='${topic}';
+        if value->'state' is distinct from '${JSON.stringify(state)}'::jsonb
+          or value->'payload' is distinct from '${JSON.stringify(payload)}'::jsonb
+          then raise exception 'Incomplete ${kind} recovery'; end if;
+        perform public.save_game_checkpoint(current_setting('qa.room'),'${topic}','${next}',2,
+          value->'state' || jsonb_build_object('revision',2,'controllerIdentity',auth.uid()),value->'payload');
+      end $$;
+    `)
+    console.log('PASS', kind, 'invitation, private state, recovery, 13 leases and rejection of unknown games and excess renewals')
+  }
+}
+
 let started = false
 try {
   run('initdb', [
@@ -165,6 +379,29 @@ try {
   console.log(
     'PASS: real PostgreSQL direct calls, privacy, DND, expiry, multi-device acceptance, private checkpoints including ODIN, fenced takeover, stale writer rejection and RLS',
   )
+  // Exercise the complete migration chain separately from the legacy fixture.
+  sql('create database ford_groups')
+  const groupsSql = (input) => sql(input, 'ford_groups')
+  groupsSql(`
+    alter role service_role bypassrls;
+    create schema auth;
+    grant usage on schema auth to authenticated, anon, service_role;
+    create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb, created_at timestamptz default now());
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+    create schema realtime;
+    create table realtime.messages(id uuid, extension text);
+    create function realtime.topic() returns text language sql as $$ select 'test'::text $$;
+    create publication supabase_realtime;
+    alter default privileges in schema public grant all on tables to service_role, anon, authenticated;
+  `)
+  for (const file of readdirSync('supabase/migrations').filter(file => file.endsWith('.sql')).sort())
+    groupsSql(readFileSync(join('supabase/migrations', file), 'utf8'))
+  for (const file of ['turmas.sql', 'direct_group_calls.sql', 'direct_messages.sql']) {
+    groupsSql(readFileSync(join('supabase/tests', file), 'utf8'))
+    console.log('PASS', file)
+  }
+  await testConcurrentTables(groupsSql)
+  testLargeTables(groupsSql)
 } finally {
   if (started)
     run('pg_ctl', ['-D', join(dir, 'data'), '-m', 'fast', '-w', 'stop'])

@@ -43,6 +43,7 @@ const themes = new Set<ProfileTheme>(['lime', 'ocean', 'violet', 'ember', 'rose'
 const avatarFrames = new Set<AvatarFrame>(['none', 'ring', 'double', 'glow'])
 
 export const normalizeProfileAppearance = (value?: Partial<ProfileAppearance> | null): ProfileAppearance => ({
+  animalIndex: Number.isInteger(value?.animalIndex) && Number(value?.animalIndex)>=0 && Number(value?.animalIndex)<7 ? value?.animalIndex : undefined,
   decorationId: validDecoration(value?.decorationId),
   backgroundId: validBackground(value?.backgroundId),
   nameColor: typeof value?.nameColor === 'string' && /^#[0-9a-f]{6}$/i.test(value.nameColor)

@@ -30,12 +30,9 @@ export interface MindRoomState extends RoomGameBaseState {
 }
 
 type MindCommand =
-  | { type: 'sync-participation'; gameId: string }
-  | { type: 'start' }
-  | { type: 'play'; card: number }
-  | { type: 'vote-shuriken' }
-  | { type: 'next-level' }
-  | { type: 'reset' }
+  | { type: 'sync-participation' | 'start' | 'reset'; gameId: string }
+  | { type: 'play'; card: number; gameId: string; level: number }
+  | { type: 'vote-shuriken' | 'next-level'; gameId: string; level: number }
 
 const topic = 'ford-kall.the-mind.v2'
 const emptyHand: number[] = []
@@ -87,7 +84,8 @@ const parseState = (value: unknown): MindRoomState | null => {
     const candidate = raw.lastMistake as Partial<MindMistake>
     const player = players.find((item) => item.identity === candidate.identity)
     if (!player || !Number.isInteger(candidate.playedCard) || candidate.playedCard! < 1 || candidate.playedCard! > 100 ||
-      !Array.isArray(candidate.lowerCards) || candidate.lowerCards.length > 12) return null
+      // A mistake reveals the whole table's lower cards, not just one hand.
+      !Array.isArray(candidate.lowerCards) || candidate.lowerCards.length > Math.min(31, raw.level! * players.length - 1)) return null
     const lowerCards = candidate.lowerCards.flatMap((card) => {
       if (!card || typeof card !== 'object') return []
       const identity = cleanText((card as { identity?: unknown }).identity, 128)
@@ -96,7 +94,7 @@ const parseState = (value: unknown): MindRoomState | null => {
         ? [{ identity, value: value as number }]
         : []
     })
-    if (lowerCards.length !== candidate.lowerCards.length) return null
+    if (lowerCards.length !== candidate.lowerCards.length || new Set(lowerCards.map((card) => card.value)).size !== lowerCards.length) return null
     lastMistake = { identity: player.identity, playedCard: candidate.playedCard!, lowerCards }
   }
 
@@ -113,13 +111,13 @@ const parseState = (value: unknown): MindRoomState | null => {
 const parseCommand = (value: unknown): MindCommand | null => {
   if (!value || typeof value !== 'object') return null
   const raw = value as Record<string, unknown>
-  if (raw.type === 'sync-participation' && typeof raw.gameId === 'string') return { type: 'sync-participation', gameId: raw.gameId }
-  if (raw.type === 'start') return { type: 'start' }
-  if (raw.type === 'vote-shuriken') return { type: 'vote-shuriken' }
-  if (raw.type === 'next-level') return { type: 'next-level' }
-  if (raw.type === 'reset') return { type: 'reset' }
+  const { gameId, level } = raw
+  if (typeof gameId !== 'string' || gameId.length > 80) return null
+  if (raw.type === 'sync-participation' || raw.type === 'start' || raw.type === 'reset') return { type: raw.type, gameId }
+  if (typeof level !== 'number' || !Number.isInteger(level) || level < 1 || level > 12) return null
+  if (raw.type === 'vote-shuriken' || raw.type === 'next-level') return { type: raw.type, gameId, level }
   if (raw.type === 'play' && Number.isInteger(raw.card) && (raw.card as number) >= 1 && (raw.card as number) <= 100) {
-    return { type: 'play', card: raw.card as number }
+    return { type: 'play', card: raw.card as number, gameId, level }
   }
   return null
 }
@@ -174,19 +172,28 @@ export const useRoomMind = (room: Room, participation?: RoomGameParticipation) =
     const current = context.state
     const player = current.players.find((candidate) => candidate.identity === senderIdentity)
     if (senderIdentity !== room.localParticipant.identity && !room.remoteParticipants.has(senderIdentity)) return 'Você não está nesta sala.'
+    if (command.gameId !== current.gameId || ('level' in command && command.level !== current.level)) return 'A partida ou o nível já mudou.'
     if (!['sync-participation', 'reset'].includes(command.type) && participation && !participation.allowed('mind', senderIdentity)) return 'Você está só assistindo.'
     if (command.type === 'sync-participation') {
-      if (senderIdentity !== room.localParticipant.identity || current.gameId !== command.gameId) return 'Ação reservada ao controlador.'
+      if (senderIdentity !== room.localParticipant.identity) return 'Ação reservada ao controlador.'
       const eligible = new Set(gameMembers(room, 'mind', participation).map((member) => member.identity))
       const remaining = current.players.filter((member) => eligible.has(member.identity))
       if (remaining.length === current.players.length) return null
       if (remaining.length < 2) { context.commit(() => emptyState(room.localParticipant.identity)); context.replaceSecrets('', {}); return null }
-      const nextState = { ...current, players: remaining, maxLevel: maxLevelFor(remaining.length), shurikenVotes: current.shurikenVotes.filter((id) => eligible.has(id)) }
+      const finished = current.phase === 'won' || current.phase === 'lost'
+      const nextState = {
+        ...current, players: remaining, maxLevel: finished ? current.maxLevel : maxLevelFor(remaining.length),
+        shurikenVotes: [], lastMistake: null,
+      }
       if (current.phase === 'playing') {
         const next = dealLevel({ ...nextState, gameId: crypto.randomUUID() }, current.level)
         next.state.lastEvent = 'O nível foi redistribuído entre quem ficou, sem perder uma vida.'
         context.commit(() => next.state); context.replaceSecrets(next.state.gameId, next.hands)
-      } else { context.commit(() => nextState); context.replaceSecrets(current.gameId, Object.fromEntries(Object.entries(context.getSecrets()).filter(([id]) => eligible.has(id)))) }
+      } else {
+        const hands = Object.entries(context.getSecrets()).map(([id, hand]) => [id, eligible.has(id) ? hand : []])
+        context.commit(() => nextState)
+        context.replaceSecrets(current.gameId, Object.fromEntries(hands))
+      }
       return null
     }
 
@@ -216,11 +223,13 @@ export const useRoomMind = (room: Room, participation?: RoomGameParticipation) =
     }
 
     if (command.type === 'reset') {
+      if (gameStartError('mind', senderIdentity, participation)) return 'Só quem organiza pode encerrar a partida.'
       context.commit((latest) => emptyState(room.localParticipant.identity, latest.revision))
       context.replaceSecrets('', {})
       return null
     }
 
+    if (!player) return 'Você não participa desta partida.'
     if (command.type === 'next-level') {
       if (current.phase !== 'level-result') return 'Concluam o nível atual antes de continuar.'
       const completedLevel = current.level
@@ -235,7 +244,6 @@ export const useRoomMind = (room: Room, participation?: RoomGameParticipation) =
       return null
     }
 
-    if (!player) return 'Você não participa desta partida.'
     if (current.phase !== 'playing') return 'Não há um nível em andamento.'
 
     if (command.type === 'play') {
@@ -250,7 +258,6 @@ export const useRoomMind = (room: Room, participation?: RoomGameParticipation) =
         for (const lower of lowerCards) {
           nextSecrets[lower.identity] = (nextSecrets[lower.identity] ?? []).filter((card) => card !== lower.value)
         }
-        for (const [identity, secret] of Object.entries(nextSecrets)) context.setSecret(current.gameId, identity, secret)
         const lives = Math.max(0, current.lives - 1)
         const revealed = [...lowerCards.map((card) => card.value), command.card].sort((a, b) => a - b)
         const mistake = {
@@ -269,11 +276,10 @@ export const useRoomMind = (room: Room, participation?: RoomGameParticipation) =
           lastEvent: `${current.players.find((candidate) => candidate.identity === senderIdentity)?.name ?? 'Alguém'} jogou ${command.card} antes de ${lowerCards.map((card) => card.value).join(', ')}. Perderam uma vida.`,
         }
         context.commit(() => finishLevelIfReady(withMistake, nextSecrets))
+        context.replaceSecrets(current.gameId, nextSecrets)
         return null
       }
 
-      nextSecrets[senderIdentity] = nextSecrets[senderIdentity]!.filter((card) => card !== command.card)
-      for (const [identity, secret] of Object.entries(nextSecrets)) context.setSecret(current.gameId, identity, secret)
       const nextState: MindRoomState = {
         ...current,
         played: [...current.played, command.card],
@@ -283,6 +289,7 @@ export const useRoomMind = (room: Room, participation?: RoomGameParticipation) =
         lastEvent: `${current.players.find((candidate) => candidate.identity === senderIdentity)?.name ?? 'Alguém'} jogou uma carta.`,
       }
       context.commit(() => finishLevelIfReady(nextState, nextSecrets))
+      context.replaceSecrets(current.gameId, nextSecrets)
       return null
     }
 
@@ -306,7 +313,6 @@ export const useRoomMind = (room: Room, participation?: RoomGameParticipation) =
         revealed.push(lowest)
         nextSecrets[candidate.identity] = hand
       }
-      for (const [identity, secret] of Object.entries(nextSecrets)) context.setSecret(current.gameId, identity, secret)
       const nextState: MindRoomState = {
         ...current,
         shurikens: Math.max(0, current.shurikens - 1),
@@ -317,6 +323,7 @@ export const useRoomMind = (room: Room, participation?: RoomGameParticipation) =
         lastEvent: `Shuriken: ${revealed.sort((a, b) => a - b).join(', ')} foram reveladas.`,
       }
       context.commit(() => finishLevelIfReady(nextState, nextSecrets))
+      context.replaceSecrets(current.gameId, nextSecrets)
       return null
     }
     return null
@@ -331,19 +338,21 @@ export const useRoomMind = (room: Room, participation?: RoomGameParticipation) =
     parsePrivate: parseHand,
     emptyPrivate: emptyHand,
     handleCommand,
+    strictAuthority: true,
   })
   useEffect(() => {
     if (game.isController && game.state.gameId) game.dispatch({ type: 'sync-participation', gameId: game.state.gameId })
   }, [game.dispatch, game.isController, game.participantRevision, game.state.gameId, participation?.state.revision])
 
+  const { gameId, level } = game.state
   return {
     ...game,
     participantCount: gameMembers(room, 'mind', participation).length,
     hand: game.localPrivate,
-    start: useCallback(() => game.dispatch({ type: 'start' }), [game.dispatch]),
-    play: useCallback((card: number) => game.dispatch({ type: 'play', card }), [game.dispatch]),
-    voteShuriken: useCallback(() => game.dispatch({ type: 'vote-shuriken' }), [game.dispatch]),
-    nextLevel: useCallback(() => game.dispatch({ type: 'next-level' }), [game.dispatch]),
-    reset: useCallback(() => game.dispatch({ type: 'reset' }), [game.dispatch]),
+    start: useCallback(() => game.dispatch({ type: 'start', gameId }), [game.dispatch, gameId]),
+    play: useCallback((card: number) => game.dispatch({ type: 'play', card, gameId, level }), [game.dispatch, gameId, level]),
+    voteShuriken: useCallback(() => game.dispatch({ type: 'vote-shuriken', gameId, level }), [game.dispatch, gameId, level]),
+    nextLevel: useCallback(() => game.dispatch({ type: 'next-level', gameId, level }), [game.dispatch, gameId, level]),
+    reset: useCallback(() => game.dispatch({ type: 'reset', gameId }), [game.dispatch, gameId]),
   }
 }

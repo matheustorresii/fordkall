@@ -58,6 +58,7 @@ export type ProfileTheme = 'lime' | 'ocean' | 'violet' | 'ember' | 'rose'
 export type AvatarFrame = 'none' | 'ring' | 'double' | 'glow'
 
 export interface ProfileAppearance {
+  animalIndex?: number
   nameColor: string
   nameFont: ProfileNameFont
   theme: ProfileTheme

@@ -32,6 +32,8 @@ export const callError = (cause: unknown) => {
     return 'Você ligou várias vezes. Aguarde um pouco antes de tentar de novo.'
   if (message.includes('CALL_UNAVAILABLE'))
     return 'Não foi possível ligar para essa pessoa.'
+  if (message.includes('GROUP_MEMBERSHIP_REQUIRED'))
+    return 'Só integrantes desta turma podem entrar na call.'
   if (message.includes('CALL_ROOM_REQUIRED'))
     return 'Sua conexão com a sala mudou. Tente novamente.'
   if (message.includes('CALL_ALREADY_ANSWERED'))

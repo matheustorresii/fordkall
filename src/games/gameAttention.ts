@@ -29,6 +29,8 @@ interface GameStates {
   ito: ItoRoomState
   kiwi: KiwiRoomState
   mind: MindRoomState
+  viracor: import('./viracor').State
+  sintonia: import('./sintonia').State
   odin: OdinState
   poker: PokerState
   truco: TrucoRoomState
@@ -76,6 +78,25 @@ export function gameAttention(
   if (!gameId || phase === 'lobby') return null
 
   switch (kind) {
+    case 'viracor': {
+      const s = states.viracor
+      const scope = gameId + ':' + s.stepId
+      if (phase === 'finished') return quiet(scope, 'Partida encerrada')
+      if (!s.players.some(p => !p.away && p.identity === identity)) return watching(scope)
+      return s.current === identity
+        ? turn(scope, 'Descarte uma carta ou compre e passe.')
+        : quiet(scope, 'Vez de ' + nameOf(s.players, s.current))
+    }
+    case 'sintonia': {
+      const s = states.sintonia
+      const scope = gameId + ':' + s.stepId
+      if (phase === 'finished') return quiet(scope, 'Placar final')
+      if (phase === 'reveal') return quiet(scope, 'Votos revelados')
+      if (!s.players.some(p => !p.away && p.identity === identity)) return watching(scope)
+      return s.voted.includes(identity)
+        ? quiet(scope, 'Voto enviado', 'Aguardando a turma.')
+        : action(scope, 'Escolha uma opção', 'Seu voto fica em segredo até a revelação.', 'vote')
+    }
     case 'odin': {
       const s = states.odin
       const scope = `${gameId}:${s.stepId}`

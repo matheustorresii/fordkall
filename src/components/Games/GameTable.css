@@ -155,3 +155,19 @@
 @media (prefers-reduced-motion: reduce) {
   .game-match *, .game-modal * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+.game-cover {
+  display: block;
+  width: 30px;
+  aspect-ratio: 1;
+  border-radius: 16%;
+  flex: none;
+  background: var(--surface-2) url('/turmas/games/capas.webp') 0 0 / 403% 303%;
+  box-shadow: inset 0 0 0 1px #30190c12;
+}
+.game-loading {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  color: var(--text-muted);
+  font: 14px var(--font-sans);
+}

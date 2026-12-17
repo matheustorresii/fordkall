@@ -1,0 +1,498 @@
+#kall-turmas {
+  .arena-surface {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    position: relative;
+    container: surface / size;
+  }
+  .arena-surface .arena-body {
+    min-width: 0;
+  }
+  .cam-tool {
+    gap: 7px;
+    color: #234439;
+    background: #e0f3eb;
+    padding: 9px 12px;
+    min-height: 38px;
+    font-size: 13px;
+    font-weight: 660;
+  }
+  .cam-tool b {
+    display: grid;
+    place-items: center;
+    background: #fff;
+    border-radius: 50%;
+    width: 19px;
+    height: 19px;
+    font-size: 12px;
+  }
+  .cam-tool:hover {
+    background: #c7eadb;
+  }
+  .cams-off .cam-tool {
+    background: var(--tint);
+    color: var(--dim);
+  }
+  .cam-panel,
+  .cam-list {
+    display: grid;
+    gap: 13px;
+  }
+  .cam-panel p {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .cam-list {
+    padding-block: 5px;
+  }
+  .cam-sizes {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--tint);
+  }
+  .cam-size {
+    flex: 1;
+    min-height: 40px;
+    padding: 3px;
+    font-size: 13px;
+  }
+  .cam-size[aria-pressed='true'] {
+    background: var(--main);
+    color: var(--paper);
+  }
+  .cam-size[aria-pressed='false']:hover {
+    background: var(--line);
+  }
+  .cam-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .cam-row .soft {
+    font-size: 13px;
+    min-height: 37px;
+  }
+  .cam-photo {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #272522 url(cameras.webp) center/402% 201%;
+  }
+  .cam-inline {
+    display: inline-block;
+    width: var(--cam-size);
+    height: var(--cam-size);
+    flex: none;
+  }
+  .arena-surface {
+    --circle: clamp(66px, min(10cqw, 12cqh), 96px);
+    --enlarged: clamp(90px, min(15cqw, 17cqh), 140px);
+    --rim: clamp(96px, 12cqw, 154px);
+  }
+  .cams-large .arena-surface {
+    --circle: clamp(78px, min(13cqw, 15cqh), 122px);
+    --enlarged: clamp(100px, min(16cqw, 19cqh), 156px);
+  }
+  .arena-surface .cam-bubble {
+    --frame: var(--circle);
+    --ring: #fffdf5;
+    --tag: #201e20;
+    --label: #fff;
+    position: relative;
+    width: var(--frame);
+    height: var(--frame);
+    flex: none;
+    display: block;
+    border-radius: 50%;
+    border: 3px solid var(--ring);
+    padding: 0;
+    margin: 0 3px 11px;
+    background: none;
+    box-shadow:
+      0 0 0 1px #101a1933,
+      0 5px 16px #0a0c1729;
+    cursor: zoom-in;
+    z-index: 1;
+    transition: scale 0.14s ease;
+  }
+  .arena-surface .cam-bubble b {
+    position: absolute;
+    bottom: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 5px 11px;
+    gap: 4px;
+    display: flex;
+    align-items: center;
+    font-size: 13px;
+    line-height: 1.12;
+    font-weight: 700;
+    background: var(--tag);
+    color: var(--label);
+    box-shadow: 0 2px 4px #13112221;
+    border-radius: 33px;
+    white-space: nowrap;
+  }
+  .arena-surface .cam-zoom {
+    --frame: var(--enlarged);
+    cursor: zoom-out;
+  }
+  .arena-surface .cam-bubble:focus-visible {
+    outline-offset: 4px;
+    outline: 3px solid #ffb63f;
+  }
+  .deal.green .cam-bubble:not(.mate, .cam-speaker) {
+    --ring: #ffb386;
+  }
+  .deal.green .cam-bubble.mate {
+    --ring: #d1f69f;
+    --tag: #d1f69f;
+    --label: #143628;
+  }
+  .arena-surface .cam-bubble.cam-speaker {
+    --ring: #7af5b8;
+    --tag: #7af5b8;
+    --label: #0d372d;
+    box-shadow:
+      0 0 0 4px #6defa735,
+      0 5px 20px #08271d40;
+  }
+  .cam-speaker svg {
+    stroke-width: 2.6;
+  }
+  .cam-rim {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    padding: 24px 8px;
+    gap: 20px;
+    width: var(--rim);
+    align-items: center;
+    pointer-events: none;
+  }
+  .cam-rim .cam-bubble {
+    --frame: clamp(
+      48px,
+      min(var(--circle), var(--rim) - 28px, (100cqh - 36px) / var(--n) - 32px),
+      120px
+    );
+    pointer-events: auto;
+  }
+  .cam-rim .cam-bubble.cam-zoom {
+    --frame: min(var(--rim) - 20px, var(--enlarged));
+  }
+  .cam-rim .cam-bubble:first-child {
+    margin-top: auto;
+  }
+  .cam-rim .cam-bubble:last-child {
+    margin-bottom: auto;
+  }
+  .cam-rim:has(.cam-bubble:nth-child(5)) {
+    pointer-events: auto;
+  }
+  .cam-rim + .arena-body > :is(.clas, .festa) {
+    padding-right: var(--rim);
+    padding-left: clamp(12px, 100cqw - 1000px, var(--rim));
+  }
+  .arena-surface .crew .cam-bubble {
+    --frame: clamp(52px, 9cqi, 69px);
+  }
+  .arena-surface .crew .cam-zoom {
+    --frame: clamp(68px, 12cqi, 91px);
+  }
+  .crew {
+    align-items: center;
+  }
+  .arena-body .deal .tr-seat.tr-s1:has(.cam-bubble) {
+    top: 0;
+    display: flex;
+    gap: 14px;
+    transform: translateX(5%);
+  }
+  .tr-s1:has(.cam-bubble) .concealed {
+    position: absolute;
+    left: 100%;
+    margin-left: 14px;
+  }
+  .arena-surface .tr-s1 .cam-bubble {
+    max-width: 23cqh;
+    max-height: 23cqh;
+  }
+  .arena-body .deal .tr-seat.tr-s0:has(.cam-bubble),
+  .arena-body .deal .tr-seat.tr-s2:has(.cam-bubble) {
+    top: 47%;
+    transform: translateY(-40%);
+    gap: 13px;
+  }
+  .arena-surface .tr-self .cam-bubble {
+    --frame: min(10cqh, 76px);
+  }
+  .arena-surface .tr-self .cam-zoom {
+    --frame: min(13cqh, 96px);
+  }
+  .arena-body .deal .tr-self {
+    gap: 13px;
+  }
+  .arena-body .deal .pk-rivals {
+    gap: 16px;
+  }
+  .arena-body .deal .pk-rivals > div {
+    gap: 12px;
+  }
+  .arena-body .deal .pk-self > div:last-child:has(.cam-bubble) {
+    justify-items: center;
+  }
+  .arena-body .deal .pk-rivals:has(> div:nth-child(4)) .cam-bubble:not(.cam-zoom) {
+    --frame: min(var(--circle), 12cqi);
+  }
+  .arena-body .deal .mind-peers {
+    flex-wrap: wrap;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  #kall-turmas .cam-bubble:hover {
+    scale: 1.05;
+  }
+}
+@container table (max-width:810px) {
+  #kall-turmas .cam-tool span {
+    display: none;
+  }
+  #kall-turmas .cam-tool {
+    padding: 8px;
+    gap: 4px;
+  }
+}
+@container table (max-width:570px) {
+  #kall-turmas .cam-tool b {
+    display: none;
+  }
+  #kall-turmas .game-tools .cam-tool {
+    border-radius: 50%;
+    padding: 0;
+    width: 34px;
+    min-height: 34px;
+  }
+  #kall-turmas .game-tools .icon {
+    width: 32px;
+  }
+  #kall-turmas .match-title strong {
+    font-size: 14px;
+  }
+}
+@container table (max-width:780px) {
+  #kall-turmas .arena-surface:has(.cam-rim) {
+    flex-direction: column;
+  }
+  #kall-turmas .cam-rim {
+    position: static;
+    padding: 8px 10px 9px;
+    width: 100%;
+    max-width: 100%;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    pointer-events: auto;
+    gap: 14px;
+    flex: none;
+    background: var(--side);
+    border-bottom: 1px solid var(--line);
+  }
+  #kall-turmas .cam-rim .cam-bubble {
+    --frame: 44px;
+    margin-inline: 4px;
+    border-width: 2px;
+  }
+  #kall-turmas .cams-large .cam-rim .cam-bubble {
+    --frame: 56px;
+  }
+  #kall-turmas .arena-surface .cam-rim .cam-bubble.cam-zoom {
+    --frame: 69px;
+  }
+  #kall-turmas .cam-rim .cam-bubble:first-child {
+    margin-left: auto;
+  }
+  #kall-turmas .cam-rim .cam-bubble:last-child {
+    margin-right: auto;
+    margin-bottom: 11px;
+  }
+  #kall-turmas .cam-rim .cam-bubble b {
+    font-size: 11px;
+    padding: 3px 7px;
+  }
+  #kall-turmas .cam-rim + .arena-body > .clas {
+    padding-inline: 10px;
+  }
+  #kall-turmas .cam-rim + .arena-body > .festa {
+    padding-inline: clamp(14px, 3cqw, 28px);
+  }
+}
+@container surface (max-width:570px) {
+  #kall-turmas .arena-body .deal .cam-bubble {
+    --frame: clamp(45px, 15cqi, 62px);
+    border-width: 2px;
+  }
+  #kall-turmas .arena-body .deal .cam-bubble b {
+    font-size: 11px;
+    padding: 4px 7px;
+  }
+  #kall-turmas .arena-body .deal .cam-speaker svg {
+    width: 11px;
+    height: 11px;
+  }
+  #kall-turmas .cams-large .arena-body .deal .cam-bubble {
+    --frame: clamp(50px, 17cqi, 77px);
+  }
+  #kall-turmas .arena-body .deal .cam-bubble.cam-zoom {
+    --frame: clamp(61px, 20cqi, 91px);
+  }
+  #kall-turmas .arena-body .deal .tr-seat.tr-s0:has(.cam-bubble),
+  #kall-turmas .arena-body .deal .tr-seat.tr-s2:has(.cam-bubble) {
+    top: 20%;
+    transform: none;
+    gap: 10px;
+  }
+  #kall-turmas .arena-body .deal .tr-s0:has(.cam-bubble) .concealed,
+  #kall-turmas .arena-body .deal .tr-s2:has(.cam-bubble) .concealed {
+    transform: scale(0.8);
+  }
+  #kall-turmas .arena-body .deal .tr-s1 .cam-bubble {
+    max-width: 19cqi;
+    max-height: 19cqi;
+  }
+  #kall-turmas .arena-body .deal .tr-self .cam-bubble {
+    --frame: 44px;
+  }
+  #kall-turmas .arena-body .deal .tr-self .cam-zoom {
+    --frame: 60px;
+  }
+  #kall-turmas .arena-body .deal .pk-rivals {
+    gap: 10px;
+  }
+  #kall-turmas .arena-body .deal .pk-rivals:has(> div:nth-child(4)) .cam-bubble:not(.cam-zoom) {
+    --frame: 41px;
+  }
+}
+
+/* A área livre acima das cartas limita o diâmetro da câmera do parceiro. */
+@container surface (min-width:571px) {
+  #kall-turmas .arena-body .deal.green {
+    height: 100%;
+    min-height: 455px;
+    .tr-desk {
+      container: felt / size;
+      min-height: 224px;
+    }
+    .tr-desk .tr-cards {
+      --card: min(10cqi, 10vh, 20cqh, 98px);
+      top: 64%;
+    }
+    .tr-seat .cam-bubble {
+      --frame: clamp(56px, min(10cqi, 25cqh), 96px);
+    }
+    .tr-seat .cam-bubble.cam-zoom {
+      --frame: min(34cqh, 15cqi, 142px);
+    }
+    .tr-s1 .cam-bubble {
+      max-width: calc(37cqh - 18px);
+      max-height: calc(37cqh - 18px);
+    }
+    .tr-seat.tr-s1:has(.cam-bubble) {
+      transform: none;
+    }
+  }
+  #kall-turmas .cams-large .arena-body .deal.green .tr-seat .cam-bubble:not(.cam-zoom) {
+    --frame: min(29cqh, 13cqi, 122px);
+  }
+}
+@container surface (max-height:670px) {
+  #kall-turmas .arena-body .deal {
+    gap: 8px;
+    padding-block: 10px 14px;
+  }
+  #kall-turmas .arena-body .deal.green {
+    --card: clamp(48px, min(15cqi, 13cqh), 86px);
+  }
+  #kall-turmas .arena-body .deal .pk-desk {
+    gap: 8px;
+    padding-block: 12px;
+  }
+  #kall-turmas .arena-body .deal .pk-cards {
+    --card: min(13cqi, 11cqh, 75px);
+  }
+  #kall-turmas .arena-body .deal .pk-rivals .pk-cards {
+    --card: 35px;
+  }
+  #kall-turmas .arena-body .deal .pk-rivals > div {
+    gap: 7px;
+  }
+  #kall-turmas .arena-body .deal .mind-planet {
+    min-height: 136px;
+  }
+  #kall-turmas .arena-body .deal .mind-self .mind-card {
+    width: 62px;
+  }
+}
+@container surface (max-width:570px) and (max-height:580px) {
+  #kall-turmas .arena-body .deal.green {
+    gap: 5px;
+    padding-block: 7px 14px;
+    .tr-play {
+      flex-direction: row;
+      gap: 15px;
+      padding-bottom: 9px;
+    }
+    .tr-self strong {
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+    .tr-play .deal-action {
+      max-width: 90px;
+      padding: 8px;
+    }
+    .tr-desk {
+      min-height: 200px;
+    }
+  }
+}
+@container surface (max-width:780px) and (max-height:570px) {
+  #kall-turmas .arena-body .festa.ft-g1 {
+    padding-block: 8px;
+    .ft-pad {
+      gap: 6px;
+    }
+    .ft-palette {
+      margin-top: 6px;
+    }
+    .ft-guesses {
+      gap: 4px;
+    }
+    .ft-paper {
+      width: min(100%, 51cqh);
+      margin-inline: auto;
+    }
+    .ft-quotes {
+      font-size: 12px;
+    }
+    .ft-quotes p {
+      margin: 0;
+    }
+  }
+  #kall-turmas .cam-rim {
+    padding-block: 5px;
+  }
+  #kall-turmas .cam-rim .cam-bubble:not(.cam-zoom) {
+    --frame: 38px;
+  }
+}

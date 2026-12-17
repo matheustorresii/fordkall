@@ -84,6 +84,9 @@ jobs:
       - name: Test game turn notices, Gartic and Impostor rounds
         run: npm run test:party
 
+      - name: Test Vira-Cor and Sintonia with up to 15 players
+        run: npm run test:large
+
       - name: Resolve release tag
         id: release
         shell: bash

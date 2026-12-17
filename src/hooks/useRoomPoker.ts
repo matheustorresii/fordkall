@@ -30,7 +30,7 @@ type Command =
   | { type: 'timeout'; gameId: string; turnId: string }
   | { type: 'advance'; gameId: string; transitionAt: number }
   | { type: 'sync'; gameId: string }
-  | { type: 'reset' }
+  | { type: 'reset'; matchId: string }
 const emptyPrivate: PokerCard[] = []
 const text = (value: unknown, max = 128): value is string =>
   typeof value === 'string' && value.length <= max && !/[\u0000-\u001f\u007f]/.test(value)
@@ -244,7 +244,7 @@ export const parsePokerState = (value: unknown): PokerState | null => {
 const parseCommand = (value: unknown): Command | null => {
   if (!value || typeof value !== 'object') return null
   const raw = value as Record<string, unknown>
-  if (raw.type === 'reset') return { type: 'reset' }
+  if (raw.type === 'reset') return text(raw.matchId, 80) ? { type: 'reset', matchId: raw.matchId } : null
   if (raw.type === 'start') {
     const settings = readPokerSettings(raw.settings)
     return settings && text(raw.matchId, 80) ? { type: 'start', settings, matchId: raw.matchId } : null
@@ -300,6 +300,8 @@ export const useRoomPoker = (room: Room, participation?: RoomGameParticipation) 
         return null
       }
       if (command.type === 'reset') {
+        if (gameStartError('poker', sender, participation)) return 'Só quem organiza pode encerrar a partida.'
+        if (command.matchId !== current.matchId) return 'Essa partida já mudou.'
         engineRef.current = null
         context.commit(() => emptyPokerState(room.localParticipant.identity))
         context.replaceSecrets('', {})
@@ -371,6 +373,7 @@ export const useRoomPoker = (room: Room, participation?: RoomGameParticipation) 
     parseState: parsePokerState,
     parseCommand,
     parsePrivate: privateCards,
+    strictAuthority: true,
     emptyPrivate,
     handleCommand,
     captureAuthority: () => engineRef.current,
@@ -409,6 +412,6 @@ export const useRoomPoker = (room: Room, participation?: RoomGameParticipation) 
     nextHand: () => dispatch({ type: 'next', gameId: state.gameId }),
     rebuy: () => dispatch({ type: 'rebuy', gameId: state.gameId }),
     resume: () => dispatch({ type: 'resume', gameId: state.gameId }),
-    reset: () => dispatch({ type: 'reset' }),
+    reset: () => dispatch({ type: 'reset', matchId: state.matchId }),
   }
 }

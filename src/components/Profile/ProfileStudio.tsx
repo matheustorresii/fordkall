@@ -6,20 +6,12 @@ import {
   profileAccent,
   PROFILE_THEME_COLORS,
 } from '../../services/profile'
-import type {
-  AvatarFrame,
-  LocalProfile,
-  ProfileNameFont,
-  ProfileTheme,
-} from '../../types'
+import type { AvatarFrame, LocalProfile, ProfileNameFont, ProfileTheme } from '../../types'
 import { Icon } from '../ui/Icon'
-import { ProfileAvatar } from '../ui/ProfileAvatar'
+import { ThemePreference } from '../ui/Theme'
+import { animals, animalAsset, ProfileAvatar } from '../ui/ProfileAvatar'
 import { ProfileName } from './ProfileName'
-import {
-  CALL_BACKGROUNDS,
-  PROFILE_DECORATIONS,
-  cosmeticAsset,
-} from '../../services/cosmetics'
+import { CALL_BACKGROUNDS, PROFILE_DECORATIONS, cosmeticAsset } from '../../services/cosmetics'
 
 const fontOptions: Array<{ id: ProfileNameFont; label: string }> = [
   { id: 'mono', label: 'Terminal' },
@@ -35,14 +27,7 @@ const frameOptions: Array<{ id: AvatarFrame; label: string }> = [
   { id: 'glow', label: 'Brilho' },
 ]
 
-const colorOptions = [
-  '#eef1ed',
-  '#b9ef3a',
-  '#57d6ff',
-  '#a98bff',
-  '#ff9857',
-  '#ff6fae',
-]
+const colorOptions = ['#eef1ed', '#b9ef3a', '#57d6ff', '#a98bff', '#ff9857', '#ff6fae']
 
 export const ProfileStudio = ({
   value,
@@ -56,32 +41,45 @@ export const ProfileStudio = ({
   const [avatarError, setAvatarError] = useState('')
   const [preparingAvatar, setPreparingAvatar] = useState(false)
   const [collection, setCollection] = useState('Todos')
-  const [cosmeticTab, setCosmeticTab] = useState<'frames' | 'backgrounds'>(
-    'frames',
-  )
-  const [studioTab, setStudioTab] = useState<
-    'identity' | 'style' | 'collection'
-  >('identity')
+  const [cosmeticTab, setCosmeticTab] = useState<'frames' | 'backgrounds'>('frames')
+  const [studioTab, setStudioTab] = useState<'identity' | 'style' | 'collection'>('identity')
   const avatarInput = useRef<HTMLInputElement>(null)
 
-  const updateAppearance = (
-    patch: Partial<typeof DEFAULT_PROFILE_APPEARANCE>,
-  ) => {
+  const updateAppearance = (patch: Partial<typeof DEFAULT_PROFILE_APPEARANCE>) => {
     onChange({ ...value, appearance: { ...appearance, ...patch } })
   }
 
+  const [chosen, setChosen] = useState<number>()
+  const originalPhoto = useRef(value.avatarDataUrl)
+  const chooseAnimal = async (index: number) => {
+    setPreparingAvatar(true)
+    setAvatarError('')
+    try {
+      const img = new Image()
+      img.src = animalAsset(index)
+      await img.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 152
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw Error()
+      ctx.drawImage(img, 0, 0)
+      onChange({ ...value, avatarDataUrl: canvas.toDataURL('image/webp', 0.84) })
+      setChosen(index)
+    } catch {
+      setAvatarError('Não foi possível abrir o avatar. Tente novamente.')
+    } finally {
+      setPreparingAvatar(false)
+    }
+  }
   const selectAvatar = async (file: File) => {
     setPreparingAvatar(true)
     setAvatarError('')
     try {
       const avatarDataUrl = await prepareProfileAvatar(file)
+      setChosen(undefined)
       onChange({ ...value, avatarDataUrl })
     } catch (error) {
-      setAvatarError(
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível usar essa imagem.',
-      )
+      setAvatarError(error instanceof Error ? error.message : 'Não foi possível usar essa imagem.')
     } finally {
       setPreparingAvatar(false)
     }
@@ -114,11 +112,7 @@ export const ProfileStudio = ({
           type="file"
         />
         <button
-          aria-label={
-            value.avatarDataUrl
-              ? 'Trocar foto do perfil'
-              : 'Adicionar foto ao perfil'
-          }
+          aria-label={value.avatarDataUrl ? 'Trocar foto do perfil' : 'Adicionar foto ao perfil'}
           className="profile-editor-v2__avatar"
           disabled={preparingAvatar}
           onClick={() => avatarInput.current?.click()}
@@ -136,10 +130,7 @@ export const ProfileStudio = ({
 
         <div className="profile-editor-v2__summary">
           <small>PRÉVIA</small>
-          <ProfileName
-            appearance={appearance}
-            name={value.displayName || 'Seu nome'}
-          />
+          <ProfileName appearance={appearance} name={value.displayName || 'Seu nome'} />
           <p>{value.bio || 'Uma descrição curta sobre você.'}</p>
           <div>
             <button
@@ -156,7 +147,10 @@ export const ProfileStudio = ({
             {value.avatarDataUrl && (
               <button
                 className="is-danger"
-                onClick={() => onChange({ ...value, avatarDataUrl: undefined })}
+                onClick={() => {
+                  setChosen(undefined)
+                  onChange({ ...value, avatarDataUrl: undefined })
+                }}
                 type="button"
               >
                 Remover
@@ -191,24 +185,61 @@ export const ProfileStudio = ({
         ))}
       </nav>
 
-      <section
-        className="profile-editor-v2__section"
-        hidden={studioTab !== 'identity'}
-      >
+      <section className="profile-editor-v2__section" hidden={studioTab !== 'identity'}>
         <header>
           <div>
             <span>Identidade</span>
             <small>O que as outras pessoas veem na call.</small>
           </div>
         </header>
+        <ThemePreference />
+        <div className="animal-picker" role="group" aria-label="Avatar de bichinho">
+          <strong>Escolha seu bichinho</strong>
+          <div>
+            {animals.map((name, i) => (
+              <button
+                key={name}
+                type="button"
+                title={name}
+                aria-label={name}
+                aria-pressed={chosen === i || (!value.avatarDataUrl && appearance.animalIndex === i)}
+                disabled={preparingAvatar}
+                onClick={() => void chooseAnimal(i)}
+              >
+                <img src={animalAsset(i)} alt="" />
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            disabled={preparingAvatar}
+            onClick={() =>
+              void chooseAnimal(
+                ((chosen ?? appearance.animalIndex ?? 0) + 1 + Math.floor(Math.random() * 6)) % 7,
+              )
+            }
+          >
+            <Icon name="refresh" /> Sortear outro
+          </button>
+          {originalPhoto.current && originalPhoto.current !== value.avatarDataUrl && (
+            <button
+              type="button"
+              disabled={preparingAvatar}
+              onClick={() => {
+                setChosen(undefined)
+                onChange({ ...value, avatarDataUrl: originalPhoto.current })
+              }}
+            >
+              Restaurar foto
+            </button>
+          )}
+        </div>
         <div className="profile-editor-v2__fields">
           <label>
             <span>Nome exibido</span>
             <input
               maxLength={48}
-              onChange={(event) =>
-                onChange({ ...value, displayName: event.target.value })
-              }
+              onChange={(event) => onChange({ ...value, displayName: event.target.value })}
               placeholder="Seu nome"
               value={value.displayName}
             />
@@ -219,9 +250,7 @@ export const ProfileStudio = ({
             </span>
             <input
               maxLength={96}
-              onChange={(event) =>
-                onChange({ ...value, bio: event.target.value })
-              }
+              onChange={(event) => onChange({ ...value, bio: event.target.value })}
               placeholder="Uma frase curta"
               value={value.bio || ''}
             />
@@ -229,10 +258,7 @@ export const ProfileStudio = ({
         </div>
       </section>
 
-      <section
-        className="profile-editor-v2__section"
-        hidden={studioTab !== 'style'}
-      >
+      <section className="profile-editor-v2__section" hidden={studioTab !== 'style'}>
         <header>
           <div>
             <span>Aparência</span>
@@ -243,33 +269,27 @@ export const ProfileStudio = ({
           <div className="profile-editor-v2__control">
             <span>Tema</span>
             <div className="profile-theme-options">
-              {(Object.keys(PROFILE_THEME_COLORS) as ProfileTheme[]).map(
-                (theme) => (
-                  <button
-                    aria-label={`Tema ${theme}`}
-                    className={
-                      appearance.accentColor === PROFILE_THEME_COLORS[theme]
-                        ? 'is-active'
-                        : ''
-                    }
-                    key={theme}
-                    onClick={() =>
-                      updateAppearance({
-                        theme,
-                        accentColor: PROFILE_THEME_COLORS[theme],
-                      })
-                    }
-                    style={
-                      {
-                        '--swatch': PROFILE_THEME_COLORS[theme],
-                      } as CSSProperties
-                    }
-                    type="button"
-                  >
-                    <i />
-                  </button>
-                ),
-              )}
+              {(Object.keys(PROFILE_THEME_COLORS) as ProfileTheme[]).map((theme) => (
+                <button
+                  aria-label={`Tema ${theme}`}
+                  className={appearance.accentColor === PROFILE_THEME_COLORS[theme] ? 'is-active' : ''}
+                  key={theme}
+                  onClick={() =>
+                    updateAppearance({
+                      theme,
+                      accentColor: PROFILE_THEME_COLORS[theme],
+                    })
+                  }
+                  style={
+                    {
+                      '--swatch': PROFILE_THEME_COLORS[theme],
+                    } as CSSProperties
+                  }
+                  type="button"
+                >
+                  <i />
+                </button>
+              ))}
               <label
                 className={`profile-custom-color ${presetThemeColors.includes(appearance.accentColor) ? '' : 'is-active'}`.trim()}
                 style={{ '--swatch': appearance.accentColor } as CSSProperties}
@@ -277,9 +297,7 @@ export const ProfileStudio = ({
               >
                 <input
                   aria-label="Cor personalizada do tema"
-                  onChange={(event) =>
-                    updateAppearance({ accentColor: event.target.value })
-                  }
+                  onChange={(event) => updateAppearance({ accentColor: event.target.value })}
                   type="color"
                   value={appearance.accentColor}
                 />
@@ -309,9 +327,7 @@ export const ProfileStudio = ({
               >
                 <input
                   aria-label="Cor personalizada do nome"
-                  onChange={(event) =>
-                    updateAppearance({ nameColor: event.target.value })
-                  }
+                  onChange={(event) => updateAppearance({ nameColor: event.target.value })}
                   type="color"
                   value={appearance.nameColor}
                 />
@@ -343,9 +359,7 @@ export const ProfileStudio = ({
           <div className="profile-editor-v2__frames">
             {frameOptions.map((option) => (
               <button
-                className={
-                  appearance.avatarFrame === option.id ? 'is-active' : ''
-                }
+                className={appearance.avatarFrame === option.id ? 'is-active' : ''}
                 key={option.id}
                 onClick={() =>
                   updateAppearance({
@@ -403,15 +417,11 @@ export const ProfileStudio = ({
           <button
             type="button"
             aria-pressed={
-              (cosmeticTab === 'frames'
-                ? appearance.decorationId
-                : appearance.backgroundId) === 'none'
+              (cosmeticTab === 'frames' ? appearance.decorationId : appearance.backgroundId) === 'none'
             }
             onClick={() =>
               updateAppearance(
-                cosmeticTab === 'frames'
-                  ? { decorationId: 'none' }
-                  : { backgroundId: 'none' },
+                cosmeticTab === 'frames' ? { decorationId: 'none' } : { backgroundId: 'none' },
               )
             }
           >
@@ -428,9 +438,7 @@ export const ProfileStudio = ({
                 key={id}
                 aria-label={`Usar ${label}`}
                 aria-pressed={
-                  (cosmeticTab === 'frames'
-                    ? appearance.decorationId
-                    : appearance.backgroundId) === id
+                  (cosmeticTab === 'frames' ? appearance.decorationId : appearance.backgroundId) === id
                 }
                 onClick={() =>
                   updateAppearance(
@@ -451,11 +459,7 @@ export const ProfileStudio = ({
                     name={value.displayName || 'Você'}
                   />
                 ) : (
-                  <img
-                    loading="lazy"
-                    alt=""
-                    src={cosmeticAsset('background', id)}
-                  />
+                  <img loading="lazy" alt="" src={cosmeticAsset('background', id)} />
                 )}
                 <strong>{label}</strong>
               </button>

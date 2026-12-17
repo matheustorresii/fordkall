@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Ford Kall">
+<g transform="rotate(-8 50 50)" stroke="#19151d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Orelhas e concha -->
+  <path fill="#fff5e6" stroke="#fff5e6" stroke-width="11" d="M16 38Q12 20 21 11Q25 7 40 20Q53 17 62 20Q78 6 82 13Q87 23 84 40Q98 46 93 64Q91 70 84 72Q79 86 64 85Q35 94 20 73Q6 73 6 58Q6 43 16 38Z"/>
+  <path fill="#27212a" d="M16 43Q12 25 20 12Q24 7 42 23L60 24Q78 9 81 13Q88 21 84 46Z"/>
+  <path fill="#ff8b80" stroke="none" d="M21 35Q20 26 23 18Q30 20 36 27L21 35M67 28Q74 21 79 19Q82 25 80 36Z"/>
+  <path fill="#ff622b" d="M15 49C15 11 84 6 86 49L80 57H20Z"/>
+  <path fill="#26212a" d="M16 56C16 21 81 15 84 52Q88 82 54 86Q17 88 16 56Z"/>
+  <path fill="#ff662d" d="M20 38C1 36 1 74 21 73Q24 73 24 70L24 41Q24 38 20 38ZM81 39C101 39 98 74 80 73Q76 73 76 69L77 43Q77 39 81 39Z"/>
+  <path fill="none" stroke="#b73618" stroke-width="3" d="M17 42Q12 55 17 69M85 43Q89 53 84 69"/>
+  <!-- Riso -->
+  <path fill="none" stroke="#fff5df" stroke-width="4.3" d="M31 46Q38 44 43 50L32 53M68 46Q63 44 57 50L67 53"/>
+  <path fill="#ff9783" stroke="none" d="M46 51Q50 49 54 51Q55 53 50 56Q45 53 46 51"/>
+  <path fill="#661f35" stroke-width="3" d="M36 57Q50 63 64 57Q64 79 50 79Q37 78 36 57Z"/>
+  <path stroke="none" fill="#ff7867" d="M40 69Q50 61 60 69Q57 77 50 77Q44 77 40 69Z"/>
+  <path stroke="none" fill="#fff5df" d="M38 58L46 60L42 65ZM53 60L62 58L58 65Z"/>
+  <path stroke="#ffae93" stroke-width="2.5" d="M27 59l4 1m-3 6 4-2m37-4 4-1m-4 5 4 2"/>
+  <path fill="none" stroke-width="6" d="M85 70Q80 82 65 81"/>
+  <path fill="none" stroke="#ff8040" stroke-width="2.6" d="M85 70Q80 82 65 81"/>
+  <rect x="60" y="75" width="14" height="10" rx="5" fill="#ff682d" stroke-width="3"/>
+</g>
+</svg>

@@ -36,6 +36,7 @@ export const useRoomTruco = (room: Room, participation?: RoomGameParticipation) 
     if (sender !== room.localParticipant.identity && !room.remoteParticipants.has(sender)) return 'Você não está nesta sala.'
     if (command.type !== 'sync' && command.type !== 'reset' && participation && !participation.allowed('truco', sender)) return 'Você está só assistindo.'
     if (command.type === 'reset') {
+      if (gameStartError('truco', sender, participation)) return 'Só quem organiza pode encerrar a partida.'
       if (command.matchId !== current.matchId) return 'Essa partida já mudou.'
       engineRef.current = null
       context.commit(() => emptyTrucoState(room.localParticipant.identity))

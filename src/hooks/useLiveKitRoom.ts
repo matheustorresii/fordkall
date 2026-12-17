@@ -1,36 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
+import type {
   ConnectionState,
   DisconnectReason,
-  RoomEvent,
-  Track,
-  type LocalTrackPublication,
-  type Room,
+  LocalTrackPublication,
+  Room,
 } from 'livekit-client'
-import {
-  createLiveKitRoom,
-  fetchConnectionDetails,
-  friendlyConnectionError,
-  friendlyMicrophoneError,
-  reportLiveKitConnection,
-} from '../services/livekit'
 import { saveLocalProfile } from '../storage/preferences'
 import type { ConnectionStatus, LocalProfile } from '../types'
 import { microphoneCaptureOptions } from '../services/microphoneCapture'
 import { startRoomHeartbeat } from '../services/roomHeartbeat'
 import { supabase } from '../services/supabase'
-
-const toConnectionStatus = (state: ConnectionState): ConnectionStatus => {
-  if (state === ConnectionState.Connecting) return 'connecting'
-  if (
-    state === ConnectionState.Reconnecting ||
-    state === ConnectionState.SignalReconnecting
-  ) {
-    return 'reconnecting'
-  }
-  if (state === ConnectionState.Connected) return 'connected'
-  return 'disconnected'
-}
 
 const stopRoomLocalTracks = (room: Room) => {
   room.localParticipant.trackPublications.forEach((publication) => {
@@ -50,12 +29,14 @@ export const useLiveKitRoom = () => {
   const [microphoneStarting, setMicrophoneStarting] = useState(false)
   const roomRef = useRef<Room | null>(null)
   const leavingRef = useRef(false)
+  const joinRequestRef = useRef(0)
   const microphoneRequestRef = useRef(0)
   const heartbeatRef = useRef<ReturnType<typeof startRoomHeartbeat> | null>(
     null,
   )
 
   const leave = useCallback(async () => {
+    joinRequestRef.current += 1
     const activeRoom = roomRef.current
     heartbeatRef.current?.stop()
     heartbeatRef.current = null
@@ -84,16 +65,47 @@ export const useLiveKitRoom = () => {
       roomCode: string,
       profile: LocalProfile,
       requestedPrivate = false,
+      startWithMicrophone = false,
     ) => {
+      if (roomRef.current) return false
+      const request = ++joinRequestRef.current
       setError('')
       setMicrophoneError('')
       setStatus('connecting')
       leavingRef.current = false
 
+      // Keep the SDK out of sign-in and the social home. A cancelled download
+      // must never request a token, connect or open a microphone prompt.
+      const liveKit = await import('../services/livekit').catch(() => null)
+      if (request !== joinRequestRef.current) return false
+      if (!liveKit) {
+        setStatus('error')
+        setError('Não foi possível carregar a chamada. Confira a conexão e recarregue o app.')
+        return false
+      }
+      const {
+        ConnectionState,
+        DisconnectReason,
+        RoomEvent,
+        Track,
+        createLiveKitRoom,
+        fetchConnectionDetails,
+        friendlyConnectionError,
+        friendlyMicrophoneError,
+        reportLiveKitConnection,
+        toConnectionStatus,
+      } = liveKit
+
       let lastConnectionFailure: unknown = null
       const failedBackendIds: string[] = []
       for (let attempt = 0; attempt < 3; attempt += 1) {
-        const nextRoom = createLiveKitRoom()
+        let nextRoom: Room
+        try {
+          nextRoom = createLiveKitRoom()
+        } catch (failure) {
+          lastConnectionFailure = failure
+          break
+        }
         roomRef.current = nextRoom
         let connectionAccepted = false
         const handleConnectionState = (state: ConnectionState) => {
@@ -135,10 +147,15 @@ export const useLiveKitRoom = () => {
             requestedPrivate,
             failedBackendIds,
           )
+          if (request !== joinRequestRef.current) return false
           await nextRoom.connect(
             connectionDetails.serverUrl,
             connectionDetails.participantToken,
           )
+          if (request !== joinRequestRef.current) {
+            await nextRoom.disconnect(true)
+            return false
+          }
           connectionAccepted = true
           const sessionId = connectionDetails.connectionAttemptId
           heartbeatRef.current?.stop()
@@ -167,6 +184,11 @@ export const useLiveKitRoom = () => {
           setActiveRoomCode(roomCode)
           setPrivateRoom(connectionDetails.privateRoom === true)
           setStatus('connected')
+
+          if (!startWithMicrophone) {
+            setMicrophoneStarting(false)
+            return true
+          }
 
           // Microphone permission belongs to the call controls, not to the room
           // connection. Keeping it detached prevents a native browser prompt from
@@ -259,9 +281,11 @@ export const useLiveKitRoom = () => {
 
           return true
         } catch (connectionFailure) {
+          if (request !== joinRequestRef.current) return false
           lastConnectionFailure = connectionFailure
           nextRoom.removeAllListeners()
           await nextRoom.disconnect(true)
+          if (request !== joinRequestRef.current) return false
           if (roomRef.current === nextRoom) {
             roomRef.current = null
             setActiveRoomCode('')
@@ -278,6 +302,7 @@ export const useLiveKitRoom = () => {
                 connectionFailure,
                 failedBackendIds,
               )
+              if (request !== joinRequestRef.current) return false
               if (report.errorCode) lastConnectionFailure = new Error(report.errorCode)
               if (report.retry && attempt < 2) {
                 setStatus('connecting')
@@ -292,6 +317,7 @@ export const useLiveKitRoom = () => {
         }
       }
 
+      if (request !== joinRequestRef.current) return false
       setStatus('error')
       setError(friendlyConnectionError(lastConnectionFailure))
       return false
@@ -301,6 +327,7 @@ export const useLiveKitRoom = () => {
 
   useEffect(
     () => () => {
+      joinRequestRef.current += 1
       const activeRoom = roomRef.current
       heartbeatRef.current?.stop()
       heartbeatRef.current = null

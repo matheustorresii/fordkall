@@ -5,6 +5,7 @@ import type { SocialPresenceEntry, SocialUser } from '../../types/social'
 import { Icon } from '../ui/Icon'
 import { ProfileAvatar } from '../ui/ProfileAvatar'
 interface Props extends CallDirectory {
+  roomLabels?: ReadonlyMap<string, string>
   loading: boolean
   refreshing: boolean
   error: string
@@ -23,9 +24,7 @@ export const SocialRoomsView = (props: Props) => {
   const [tab, setTab] = useState<'public' | 'recent' | 'favorites'>('public')
   const [query, setQuery] = useState('')
   const [profiles, setProfiles] = useState<Map<string, SocialUser>>(new Map())
-  const idsKey = [
-    ...new Set(props.rooms.flatMap((room) => room.user_ids.slice(0, 6))),
-  ]
+  const idsKey = [...new Set(props.rooms.flatMap((room) => room.user_ids.slice(0, 6)))]
     .sort()
     .slice(0, 100)
     .join(',')
@@ -61,11 +60,17 @@ export const SocialRoomsView = (props: Props) => {
             is_private: false,
             last_joined_at: '',
           }))
-        : (tab === 'favorites' ? [...props.recentRooms, ...props.rooms.filter(room => !props.recentRooms.some(recent => recent.code === room.code)).map(room => ({ code: room.code, is_private: false, last_joined_at: '' }))].filter(room => props.favorites?.includes(room.code)) : props.recentRooms).map((room) => ({
+        : (tab === 'favorites'
+            ? [
+                ...props.recentRooms,
+                ...props.rooms
+                  .filter((room) => !props.recentRooms.some((recent) => recent.code === room.code))
+                  .map((room) => ({ code: room.code, is_private: false, last_joined_at: '' })),
+              ].filter((room) => props.favorites?.includes(room.code))
+            : props.recentRooms
+          ).map((room) => ({
             ...room,
-            user_ids:
-              props.rooms.find((item) => item.code === room.code)?.user_ids ||
-              [],
+            user_ids: props.rooms.find((item) => item.code === room.code)?.user_ids || [],
           })),
     [tab, props.rooms, props.recentRooms, props.favorites],
   )
@@ -73,7 +78,7 @@ export const SocialRoomsView = (props: Props) => {
   const visible = rows.filter(
     (room) =>
       !search ||
-      `${room.code} ${room.user_ids.map(name).join(' ')}`
+      `${room.code} ${props.roomLabels?.get(room.code) || ''} ${room.user_ids.map(name).join(' ')}`
         .toLocaleLowerCase()
         .includes(search),
   )
@@ -85,11 +90,7 @@ export const SocialRoomsView = (props: Props) => {
           <p>Encontre a galera. Ou comece sua própria call.</p>
         </div>
         <div className="home-heading-actions">
-          <button
-            className="home-button"
-            type="button"
-            onClick={props.onJoinByCode}
-          >
+          <button className="home-button" type="button" onClick={props.onJoinByCode}>
             <Icon name="copy" />
             Entrar com código
           </button>
@@ -106,21 +107,17 @@ export const SocialRoomsView = (props: Props) => {
       </header>
       <div className="home-directory-toolbar">
         <div className="home-room-tabs" role="group" aria-label="Mostrar salas">
-          <button
-            type="button"
-            aria-pressed={tab === 'public'}
-            onClick={() => setTab('public')}
-          >
+          <button type="button" aria-pressed={tab === 'public'} onClick={() => setTab('public')}>
             Públicas <span>{props.rooms.length}</span>
           </button>
-          <button
-            type="button"
-            aria-pressed={tab === 'recent'}
-            onClick={() => setTab('recent')}
-          >
+          <button type="button" aria-pressed={tab === 'recent'} onClick={() => setTab('recent')}>
             Recentes
           </button>
-          {props.onFavorite && <button type="button" aria-pressed={tab === 'favorites'} onClick={() => setTab('favorites')}>Favoritas</button>}
+          {props.onFavorite && (
+            <button type="button" aria-pressed={tab === 'favorites'} onClick={() => setTab('favorites')}>
+              Favoritas
+            </button>
+          )}
         </div>
         <button
           className="home-icon-button"
@@ -130,10 +127,7 @@ export const SocialRoomsView = (props: Props) => {
           disabled={props.refreshing}
           onClick={() => void props.refresh()}
         >
-          <Icon
-            name="refresh"
-            className={props.refreshing ? 'home-is-refreshing' : ''}
-          />
+          <Icon name="refresh" className={props.refreshing ? 'home-is-refreshing' : ''} />
         </button>
       </div>
       <div className="home-directory-intro">
@@ -163,8 +157,8 @@ export const SocialRoomsView = (props: Props) => {
       ) : (
         props.degraded && (
           <p className="home-directory-notice" role="status">
-            <Icon name="info" />A lista pode estar atrasada. Você ainda pode
-            entrar pelo código ou pelas salas recentes.
+            <Icon name="info" />A lista pode estar atrasada. Você ainda pode entrar pelo código ou pelas
+            salas recentes.
           </p>
         )
       )}
@@ -177,11 +171,7 @@ export const SocialRoomsView = (props: Props) => {
         ) : !visible.length ? (
           <div className="home-room-empty">
             <span className="home-empty-symbol">
-              <Icon
-                name={
-                  search ? 'search' : tab === 'public' ? 'headphones' : 'home'
-                }
-              />
+              <Icon name={search ? 'search' : tab === 'public' ? 'headphones' : 'home'} />
             </span>
             <h2>
               {search
@@ -201,9 +191,7 @@ export const SocialRoomsView = (props: Props) => {
               <button
                 className="home-button"
                 type="button"
-                onClick={
-                  tab === 'public' ? props.onCreateRoom : props.onJoinByCode
-                }
+                onClick={tab === 'public' ? props.onCreateRoom : props.onJoinByCode}
               >
                 <Icon name="plus" />
                 {tab === 'public' ? 'Criar sala' : 'Entrar com código'}
@@ -213,47 +201,51 @@ export const SocialRoomsView = (props: Props) => {
         ) : (
           visible.map((room) => {
             const live = room.user_ids.length > 0,
-              current = props.activeRoomCode === room.code
+              current = props.activeRoomCode === room.code,
+              label =
+                props.roomLabels?.get(room.code) ||
+                (/^FKT-[A-F0-9]{32}$/.test(room.code) ? 'Call privada' : room.code)
             return (
-              <article
-                className={`home-room ${current ? 'home-room--current' : ''}`}
-                key={room.code}
-              >
+              <article className={`home-room ${current ? 'home-room--current' : ''}`} key={room.code}>
                 <div className="home-room__status">
-                  {props.onFavorite && <button className="home-room__favorite" type="button" aria-label={`Favoritar sala ${room.code}`} aria-pressed={Boolean(props.favorites?.includes(room.code))} onClick={() => props.onFavorite?.(room.code)}><Icon name="star" /></button>}
-                  <span
-                    className={
-                      room.is_private
-                        ? 'home-private-label'
-                        : 'home-public-label'
-                    }
-                  >
+                  {props.onFavorite && (
+                    <button
+                      className="home-room__favorite"
+                      type="button"
+                      aria-label={`Favoritar sala ${label}`}
+                      aria-pressed={Boolean(props.favorites?.includes(room.code))}
+                      onClick={() => props.onFavorite?.(room.code)}
+                    >
+                      <Icon name="star" />
+                    </button>
+                  )}
+                  <span className={room.is_private ? 'home-private-label' : 'home-public-label'}>
                     <Icon name={room.is_private ? 'lock' : 'users'} />
                     {room.is_private ? 'Privada' : 'Pública'}
                   </span>
                   {live && (
                     <span className="home-room__live">
                       <i />
-                      {room.user_ids.length}{' '}
-                      {room.user_ids.length === 1 ? 'pessoa' : 'pessoas'} em
-                      call
+                      {room.user_ids.length} {room.user_ids.length === 1 ? 'pessoa' : 'pessoas'} em call
                     </span>
                   )}
                 </div>
-                <h2>
-                  {live && tab === 'public'
-                    ? `Sala de ${name(room.user_ids[0]!)}`
-                    : room.code}
-                </h2>
+                <h2>{live && tab === 'public' ? `Sala de ${name(room.user_ids[0]!)}` : label}</h2>
                 {tab === 'public' ? (
                   <p className="home-room__code">{room.code}</p>
                 ) : (
                   <p className="home-room__recent">
-                    {room.last_joined_at ? <>Último acesso{' '}
-                    {new Date(room.last_joined_at).toLocaleDateString('pt-BR', {
-                      day: '2-digit',
-                      month: 'short',
-                    })}</> : 'Salva nas suas favoritas'}
+                    {room.last_joined_at ? (
+                      <>
+                        Último acesso{' '}
+                        {new Date(room.last_joined_at).toLocaleDateString('pt-BR', {
+                          day: '2-digit',
+                          month: 'short',
+                        })}
+                      </>
+                    ) : (
+                      'Salva nas suas favoritas'
+                    )}
                   </p>
                 )}
                 <div className="home-room__people">
@@ -270,14 +262,14 @@ export const SocialRoomsView = (props: Props) => {
                   {live ? (
                     <p>
                       {room.user_ids.slice(0, 2).map(name).join(', ')}
-                      {room.user_ids.length > 2
-                        ? ` e mais ${room.user_ids.length - 2}`
-                        : ''}
+                      {room.user_ids.length > 2 ? ` e mais ${room.user_ids.length - 2}` : ''}
                     </p>
                   ) : (
                     <p>
                       {room.is_private
-                        ? 'Acesso pelo seu convite anterior.'
+                        ? /^FKT-[A-F0-9]{32}$/.test(room.code)
+                          ? 'Só integrantes desta conversa podem entrar.'
+                          : 'Acesso pelo seu convite anterior.'
                         : 'Você pode entrar novamente com este código.'}
                     </p>
                   )}
@@ -303,9 +295,8 @@ export const SocialRoomsView = (props: Props) => {
       <div className="home-private-help">
         <Icon name="lock" />
         <p>
-          <strong>Procurando uma sala privada?</strong> Ela não aparece na lista
-          pública. Use o código recebido ou encontre-a em Recentes, se já entrou
-          antes.
+          <strong>Procurando uma sala privada?</strong> Ela não aparece na lista pública. Use o código
+          recebido ou encontre-a em Recentes, se já entrou antes.
         </p>
         <button type="button" onClick={props.onJoinByCode}>
           Entrar com código <Icon name="chevron" />

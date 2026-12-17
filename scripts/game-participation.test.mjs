@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { changeGameAttendance, emptyGameAttendance, GAME_KINDS, GAME_LIMITS, readGameAttendance } from '../src/games/gameParticipation.ts'
 const people = ['a', 'b', 'c', 'd']
-test('todos os dez jogos têm controle independente de participação', () => {
-  assert.equal(GAME_KINDS.length, 10)
+test('todos os doze jogos têm controle independente de participação', () => {
+  assert.equal(GAME_KINDS.length, 12)
   for (const game of GAME_KINDS) {
     const before = emptyGameAttendance(), after = changeGameAttendance(before, game, 'b', 'b', false, people)
     assert.deepEqual(after[game].spectators, ['b'])
@@ -16,8 +16,14 @@ test('checkpoints anteriores ao ODIN preservam todos os optouts e iniciam a nova
   const games = emptyGameAttendance()
   games.ito.spectators = ['a']
   delete games.odin
+  delete games.viracor
+  delete games.sintonia
   const restored = readGameAttendance(games)
   assert.deepEqual(restored.ito.spectators, ['a'])
+  for (const kind of ['viracor', 'sintonia']) {
+    assert.deepEqual(restored[kind], { organizer: '', spectators: [] })
+    assert.equal(GAME_LIMITS[kind].max, 15)
+  }
   assert.deepEqual(restored.odin, { organizer: '', spectators: [] })
 })
 test('optout é idempotente e só a própria pessoa volta a participar', () => {

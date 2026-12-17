@@ -22,14 +22,14 @@ type Command =
   | { type: 'move'; gameId: string; stepId: string; move: CoupMove }
   | { type: 'timeout'; gameId: string; stepId: string }
   | { type: 'sync'; gameId: string }
-  | { type: 'reset' }
+  | { type: 'reset'; gameId: string }
 const emptyPrivate: CoupPrivate = { hand: [], exchange: [] }
 const id = (value: unknown): value is string => typeof value === 'string' && value.length <= 128
 const parseCommand = (value: unknown): Command | null => {
   if (!value || typeof value !== 'object') return null
   const raw = value as Record<string, unknown>
-  if (raw.type === 'reset') return { type: 'reset' }
   if (!id(raw.gameId)) return null
+  if (raw.type === 'reset') return { type: 'reset', gameId: raw.gameId }
   if (raw.type === 'start') {
     const settings = readCoupSettings(raw.settings)
     return settings ? { type: 'start', gameId: raw.gameId, settings } : null
@@ -68,6 +68,8 @@ export const useRoomCoup = (room: Room, participation?: RoomGameParticipation) =
       }
       try {
         if (command.type === 'reset') {
+          if (gameStartError('coup', sender, participation)) return 'Só quem organiza pode encerrar a partida.'
+          if (command.gameId !== current.gameId) return 'Essa partida já mudou.'
           engineRef.current = null
           context.commit(() => emptyCoupState(room.localParticipant.identity))
           context.replaceSecrets('', {})
@@ -148,6 +150,6 @@ export const useRoomCoup = (room: Room, participation?: RoomGameParticipation) =
     start: (settings: CoupSettings = defaultCoupSettings) =>
       dispatch({ type: 'start', gameId: state.gameId, settings }),
     move: (move: CoupMove) => dispatch({ type: 'move', gameId: state.gameId, stepId: state.stepId, move }),
-    reset: () => dispatch({ type: 'reset' }),
+    reset: () => dispatch({ type: 'reset', gameId: state.gameId }),
   }
 }

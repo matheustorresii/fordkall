@@ -30,6 +30,7 @@ interface MusicPanelProps {
   onOpen: () => void
   /** Only supplied by the development harness; production always uses the official iframe API. */
   playerDependencies?: PlayerDependencies
+  listenRequest?: object
 }
 export const formatMusicTime = (seconds: number) => {
   const value = Math.max(0, Math.floor(seconds)),
@@ -48,6 +49,7 @@ export const MusicPanel = ({
   onClose,
   onOpen,
   playerDependencies,
+  listenRequest,
 }: MusicPanelProps) => {
   const { state, currentItem, identity, ready, command } = music
   const [input, setInput] = useState(''),
@@ -56,12 +58,21 @@ export const MusicPanel = ({
     'auto',
   )
   const [listening, setListening] = useState(getRoomMusicListening)
+  // Only an explicit “Ouvir junto” in the chat resumes a local opt-out.
+  useEffect(() => {
+    if (!listenRequest) return
+    setListening(true)
+    saveRoomMusicListening(true)
+  }, [listenRequest])
   const [volume, setVolume] = useState(getRoomMusicVolume)
   const [local, setLocal] = useState(emptyLocalPlayer)
   const [position, setPosition] = useState(0),
     [scrubbing, setScrubbing] = useState<number | null>(null)
   const [expandedPlaylist, setExpandedPlaylist] = useState('')
   const [confirmClear, setConfirmClear] = useState(false)
+  const [corner, setCorner] = useState(0)
+  const panelRef = useRef<HTMLElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
   const hostRef = useRef<HTMLDivElement>(null),
     playerRef = useRef<YouTubeRoomPlayer | null>(null)
   const musicRef = useRef(music),
@@ -117,18 +128,36 @@ export const MusicPanel = ({
     )
   }, [state, identity, volume, deafened])
   useEffect(() => {
+    if (!open || !hasItem) return
     const update = () => setPosition(roomMusicPosition(stateRef.current))
     update()
     const timer = window.setInterval(update, 500)
     return () => window.clearInterval(timer)
-  }, [])
+  }, [open, hasItem])
   useEffect(() => {
     setScrubbing(null)
     setPosition(roomMusicPosition(stateRef.current))
   }, [state.playbackId])
   useEffect(() => {
-    if (open) setConfirmClear(false)
+    if (!open) return
+    setConfirmClear(false)
+    const previous = document.activeElement
+    const panel = panelRef.current
+    panel?.focus({ preventScroll: true })
+    return () => {
+      if (
+        previous instanceof HTMLElement &&
+        panel?.contains(document.activeElement)
+      )
+        previous.focus({ preventScroll: true })
+    }
   }, [open])
+  useEffect(() => {
+    if (!hasItem) {
+      setConfirmClear(false)
+      setExpandedPlaylist('')
+    }
+  }, [hasItem])
 
   const toggleListening = () => {
     const next = !listening
@@ -185,7 +214,7 @@ export const MusicPanel = ({
     !currentItem.videoIds.length &&
     local.status === 'ready'
   const localLabel = deafened
-    ? 'Som desativado pelo deafen'
+    ? 'Som da call desativado'
     : !listening
       ? 'Você não está ouvindo'
       : local.status === 'playing'
@@ -196,13 +225,13 @@ export const MusicPanel = ({
             ? 'Não reproduziu neste dispositivo'
             : local.status === 'buffering' || local.status === 'loading'
               ? 'Carregando neste dispositivo…'
-              : state.playing && !hasItem
+              : !hasItem
                 ? 'Escolha uma música'
                 : state.playing
                   ? 'Conectando ao player…'
                   : 'Pronto para ouvir'
   const roomLabel = !ready
-    ? 'Sincronizando sala…'
+    ? 'Sincronizando com a turma…'
     : state.status === 'playing'
       ? `${state.listeners.length} ouvindo agora`
       : state.status === 'waiting' || state.status === 'loading'
@@ -215,47 +244,82 @@ export const MusicPanel = ({
               ? 'Faixa indisponível'
               : 'Fila compartilhada'
 
-  return createPortal(
+  const panel = (
     <aside
-      aria-label="Música da sala"
+      ref={panelRef}
+      tabIndex={-1}
+      aria-label="Música da turma"
       aria-hidden={!visible}
-      className={`room-music ${open ? 'is-open' : ''} ${mini ? 'is-mini' : ''}`}
+      data-corner={mini ? corner : undefined}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !open) return
+        event.stopPropagation()
+        if (confirmClear) setConfirmClear(false)
+        else onClose()
+      }}
+      className={`room-music ${open ? 'is-open' : ''} ${mini ? 'is-mini' : ''} ${!hasItem ? 'is-empty' : ''}`}
     >
       <header className="room-music__header">
         <span className="room-music__symbol">
           <Icon name="music" />
         </span>
         <div>
-          <strong>Música da sala</strong>
+          <strong title={mini ? title : undefined}>
+            {mini ? title : 'Música da turma'}
+          </strong>
           <span aria-live="polite">
             <i className={state.status === 'playing' ? 'is-playing' : ''} />
             {roomLabel}
           </span>
         </div>
+        {mini && (
+          <button
+            className="icon-button"
+            type="button"
+            aria-label="Mover player para outro canto"
+            title="Mover para outro canto"
+            onClick={() => setCorner((value) => (value + 1) % 4)}
+          >
+            <Icon name="layout" />
+          </button>
+        )}
         <button
-          aria-label={mini ? 'Expandir player' : 'Minimizar player'}
+          aria-label={
+            mini
+              ? 'Expandir player'
+              : hasItem && enabled
+                ? 'Minimizar player'
+                : 'Fechar player'
+          }
+          title={
+            mini
+              ? 'Ver fila e controles'
+              : hasItem && enabled
+                ? 'Minimizar e continuar ouvindo'
+                : 'Fechar player'
+          }
           className="icon-button"
           onClick={mini ? onOpen : onClose}
           type="button"
         >
-          <Icon name={mini ? 'expand' : 'collapse'} />
+          <Icon
+            name={mini ? 'expand' : hasItem && enabled ? 'collapse' : 'x'}
+          />
         </button>
-        <button
-          aria-label="Fechar player e parar de ouvir neste dispositivo"
-          title="Fechar e parar de ouvir aqui"
-          className="icon-button"
-          type="button"
-          onClick={() => {
-            playerRef.current?.dispose()
-            playerRef.current = null
-            setListening(false)
-            saveRoomMusicListening(false)
-            music.setListening(false)
-            onClose()
-          }}
-        >
-          <Icon name="x" />
-        </button>
+        {mini && (
+          <button
+            aria-label="Fechar player e parar de ouvir neste dispositivo"
+            title="Fechar e parar de ouvir aqui"
+            className="icon-button"
+            type="button"
+            onClick={() => {
+              toggleListening()
+              onClose()
+            }}
+          >
+            <Icon name="x" />
+          </button>
+        )}
       </header>
 
       <div className="room-music__body">
@@ -266,16 +330,15 @@ export const MusicPanel = ({
             <div ref={hostRef} className="room-music__iframe" />
             {(!enabled || !hasItem) && (
               <div className="room-music__placeholder">
-                <div className="room-music__record">
-                  <Icon name={hasItem ? 'headphones' : 'music'} />
-                </div>
                 <strong>
-                  {hasItem ? 'A fila continua na sala' : 'O que vamos ouvir?'}
+                  {hasItem
+                    ? 'A fila continua para a turma'
+                    : 'O que vamos ouvir?'}
                 </strong>
                 <span>
                   {hasItem
-                    ? 'Entre na música quando quiser.'
-                    : 'YouTube e YouTube Music, juntos na call.'}
+                    ? 'Entre na escuta quando quiser.'
+                    : 'Cole um link do YouTube ou YouTube Music para começar.'}
                 </span>
               </div>
             )}
@@ -327,11 +390,18 @@ export const MusicPanel = ({
               type="button"
             >
               <Icon name={state.playing ? 'pause' : 'play'} />
+              <span>{state.playing ? 'Pausar' : 'Tocar'} para todos</span>
             </button>
             <button
               aria-label="Próxima faixa"
               title="Próxima faixa para todos"
-              disabled={!currentItem || !ready}
+              disabled={
+                !currentItem ||
+                !ready ||
+                (state.playlistIndex + 1 >= currentItem.videoIds.length &&
+                  state.currentIndex + 1 >= state.queue.length &&
+                  state.repeat !== 'all')
+              }
               onClick={() =>
                 command({ type: 'next', playbackId: state.playbackId })
               }
@@ -398,10 +468,18 @@ export const MusicPanel = ({
             <button
               type="button"
               disabled={deafened}
-              aria-label={listening ? 'Parar de ouvir aqui' : 'Ouvir aqui'}
+              title={
+                listening
+                  ? 'Parar de ouvir só neste dispositivo'
+                  : 'Ouvir a partir do ponto atual da turma'
+              }
               onClick={toggleListening}
             >
-              {listening ? 'Desconectar' : 'Ouvir aqui'}
+              {listening
+                ? 'Sair da escuta'
+                : state.playing
+                  ? 'Ouvir junto'
+                  : 'Ativar áudio aqui'}
             </button>
           </div>
           {(needsGesture || resolvingPlaylist) && (
@@ -448,6 +526,7 @@ export const MusicPanel = ({
           )}
           <label className="room-music__volume">
             <Icon name={volume ? 'audio' : 'volumeOff'} />
+            Meu volume
             <input
               aria-label="Volume da música neste dispositivo"
               type="range"
@@ -478,12 +557,15 @@ export const MusicPanel = ({
           )}
         </section>
 
-        <section className="room-music__library" aria-label="Fila da sala">
+        <section className="room-music__library" aria-label="Fila da turma">
           <form className="room-music__add" onSubmit={add}>
-            <label htmlFor="room-music-url">Adicionar à fila</label>
+            <label htmlFor={`room-music-url-${identity}`}>
+              {hasItem ? 'Adicionar à fila' : 'Começar a fila'}
+            </label>
             <div>
               <input
-                id="room-music-url"
+                ref={inputRef}
+                id={`room-music-url-${identity}`}
                 aria-label="Link do YouTube ou YouTube Music"
                 placeholder="Cole uma música ou playlist"
                 value={input}
@@ -497,12 +579,16 @@ export const MusicPanel = ({
                 type="text"
               />
               <button
-                aria-label="Adicionar à fila"
-                title="Adicionar à fila"
+                aria-label={
+                  hasItem ? 'Adicionar à fila' : 'Iniciar música para todos'
+                }
+                title={
+                  hasItem ? 'Adicionar à fila' : 'Iniciar música para todos'
+                }
                 type="submit"
                 disabled={!input.trim() || !ready}
               >
-                <Icon name="plus" />
+                <Icon name={hasItem ? 'plus' : 'play'} />
               </button>
             </div>
             {bothSources && (
@@ -539,28 +625,30 @@ export const MusicPanel = ({
           )}
           <div className="room-music__queue-heading">
             <h3>
-              Fila da sala <span>{state.queue.length}</span>
+              Fila da turma <span>{state.queue.length}</span>
             </h3>
             {state.queue.length > 0 && (
               <button
                 type="button"
                 onClick={() => setConfirmClear(!confirmClear)}
               >
-                Limpar
+                Encerrar música
               </button>
             )}
           </div>
           {confirmClear && (
-            <div className="room-music__confirm">
+            <div className="room-music__confirm" role="alert">
               <span>Parar a música e esvaziar a fila para todos?</span>
               <button
                 type="button"
                 onClick={() => {
-                  command({ type: 'clear' })
-                  setConfirmClear(false)
+                  if (command({ type: 'clear' })) {
+                    setConfirmClear(false)
+                    inputRef.current?.focus()
+                  }
                 }}
               >
-                Esvaziar fila
+                Encerrar para todos
               </button>
               <button type="button" onClick={() => setConfirmClear(false)}>
                 Cancelar
@@ -627,9 +715,33 @@ export const MusicPanel = ({
                         </small>
                       </span>
                     </button>
+                    {index !== state.currentIndex &&
+                      index !== state.currentIndex + 1 && (
+                        <button
+                          aria-label={`Tocar ${item.label} em seguida`}
+                          title={
+                            currentItem?.kind === 'playlist'
+                              ? 'Tocar após a playlist atual'
+                              : 'Tocar em seguida'
+                          }
+                          className="room-music__move"
+                          disabled={!ready}
+                          onClick={() =>
+                            command({
+                              type: 'queue-next',
+                              itemId: item.id,
+                              playbackId: state.playbackId,
+                            })
+                          }
+                          type="button"
+                        >
+                          <Icon name="chevron" />
+                        </button>
+                      )}
                     <button
                       aria-label={`Remover ${item.label}`}
                       className="room-music__remove"
+                      disabled={!ready}
                       title="Remover da fila"
                       onClick={() =>
                         command({ type: 'remove', itemId: item.id })
@@ -705,12 +817,12 @@ export const MusicPanel = ({
             </ol>
           )}
           <p className="room-music__footnote">
-            Até {MAX_ROOM_MUSIC_QUEUE} links · Controles de reprodução alteram a
-            sala. Volume e escuta são individuais.
+            Até {MAX_ROOM_MUSIC_QUEUE} links. A reprodução é compartilhada.
+            Volume e escuta são individuais.
           </p>
         </section>
       </div>
-    </aside>,
-    document.body,
+    </aside>
   )
+  return playerDependencies ? panel : createPortal(panel, document.body)
 }

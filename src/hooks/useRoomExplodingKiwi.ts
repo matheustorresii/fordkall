@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { RoomEvent, type RemoteParticipant, type Room } from 'livekit-client'
 import { getKiwiCombo, getKiwiPlayTarget, kiwiCardTitle } from '../games/kiwiCards'
 import { gameMembers, gameStartError, type RoomGameParticipation } from './useRoomGameParticipation'
+import { isEstablishedGame, useGameSync, type GameSyncRequest } from './useRoomGameProtocol'
 import { recoveryEnabled, recoverableGameMembers, seedRecoveringPlayers, useGameRecovery } from './useGameRecovery'
 import { shiftGameDeadlines } from '../games/recovery'
 
@@ -90,9 +91,9 @@ type KiwiCommand =
   | { type: 'nope'; cardId: string }
   | { type: 'choose'; cardId?: string; cardIds?: string[]; position?: number; targetIdentity?: string; namedCardType?: KiwiCardType }
   | { type: 'resolve'; actionId: string }
-  | { type: 'reset' }
+  | { type: 'reset'; gameId: string }
 type KiwiMessage =
-  | { type: 'hello' | 'request' }
+  | { type: 'hello' | 'request'; gameId?: string; revision?: number }
   | { type: 'state'; state: KiwiRoomState }
   | { type: 'command'; commandId: string; command: KiwiCommand }
   | { type: 'command-result'; commandId: string; error: string }
@@ -200,7 +201,8 @@ const parseCommand = (value: unknown): KiwiCommand | null => {
   if (!value || typeof value !== 'object') return null
   const raw = value as Record<string, unknown>
   if (raw.type === 'sync-participation' && typeof raw.gameId === 'string') return { type: 'sync-participation', gameId: raw.gameId }
-  if (raw.type === 'draw' || raw.type === 'reset') return { type: raw.type }
+  if (raw.type === 'draw') return { type: raw.type }
+  if (raw.type === 'reset' && typeof raw.gameId === 'string') return { type: 'reset', gameId: raw.gameId }
   if (raw.type === 'start') return { type: 'start', expansions: Array.isArray(raw.expansions) ? raw.expansions.filter((x): x is KiwiExpansion => EXPANSIONS.includes(x as KiwiExpansion)) : [],
     excludedCards: Array.isArray(raw.excludedCards) ? [...new Set(raw.excludedCards.filter(isCardType))] : [] }
   if (raw.type === 'play' && Array.isArray(raw.cardIds)) {
@@ -286,6 +288,10 @@ export const useRoomExplodingKiwi = (room: Room, participation?: RoomGamePartici
     if (candidate.gameId && candidate.controllerIdentity && connected.includes(candidate.controllerIdentity)) return candidate.controllerIdentity
     return connected.sort()[0] || room.localParticipant.identity
   }, [room])
+  // Older Kiwi controllers understand "request" and return both packets.
+  const requestSync = useCallback((message: GameSyncRequest, identity: string) =>
+    publish({ ...message, type: 'request' }, identity), [publish])
+  const sync = useGameSync(room, stateRef, getControllerIdentity, requestSync)
   const setPrivatePeek = useCallback((identity: string, cards: KiwiCard[]) => {
     peeksRef.current[identity] = cards
     // A second look at the same cards is a new reveal, not an already-dismissed one.
@@ -295,17 +301,19 @@ export const useRoomExplodingKiwi = (room: Room, participation?: RoomGamePartici
   }, [room])
   const sendPrivateTo = useCallback((identity: string) => {
     const current = stateRef.current
+    if (!identity || (identity !== room.localParticipant.identity && !current.players.some(player => player.identity === identity))) return
     if (recoveryRef.current?.enabled && (performingDurable.current || recoveryRef.current.coordinator?.records.get(TOPIC)?.revision !== current.revision)) return
     const privateData = { type: 'private' as const, gameId: current.gameId, revision: current.revision, hand: handsRef.current[identity] ?? [],
       peek: peeksRef.current[identity] ?? [], peekId: peekIdsRef.current[identity] ?? '', stash: stashesRef.current[identity] ?? [] }
     if (identity === room.localParticipant.identity) { setHand(privateData.hand); setPeek(privateData.peek); setPeekId(privateData.peekId); setStash(privateData.stash); return }
     void publish(privateData, identity).catch(() => undefined)
   }, [publish, room])
-  const sendCurrentState = useCallback((identity: string) => {
+  const sendCurrentState = useCallback((identity: string, privateOnly = false) => {
+    if (!identity || identity === room.localParticipant.identity) return
     if (recoveryRef.current?.enabled && recoveryRef.current.coordinator?.records.get(TOPIC)?.revision !== stateRef.current.revision) return
-    void publish({ type: 'state', state: stateRef.current }, identity).catch(() => undefined)
+    if (!privateOnly) void publish({ type: 'state', state: stateRef.current }, identity).catch(() => undefined)
     sendPrivateTo(identity)
-  }, [publish, sendPrivateTo])
+  }, [publish, sendPrivateTo, room])
   const commit = useCallback((build: (current: KiwiRoomState) => KiwiRoomState) => {
     if (getControllerIdentity() !== room.localParticipant.identity) return false
     const current = stateRef.current
@@ -526,6 +534,8 @@ export const useRoomExplodingKiwi = (room: Room, participation?: RoomGamePartici
       return null
     }
     if (command.type === 'reset') {
+      if (gameStartError('kiwi', senderIdentity, participation)) return 'Só quem organiza pode encerrar a partida.'
+      if (command.gameId !== current.gameId) return 'Essa partida já mudou.'
       handsRef.current = {}; peeksRef.current = {}; peekIdsRef.current = {}; stashesRef.current = {}; takenRef.current = {}; towerStashRef.current = []; deckRef.current = []; discardRef.current = []
       setHand([]); setPeek([]); setPeekId(''); setStash([]); commit((latest) => emptyState(room.localParticipant.identity, latest.revision)); return null
     }
@@ -945,6 +955,7 @@ export const useRoomExplodingKiwi = (room: Room, participation?: RoomGamePartici
     restore: (checkpoint, authoritative) => {
       const next = parseState(checkpoint.state)
       if (!next) return
+      sync.gotState()
       seedRecoveringPlayers(room, next); applyState(next)
       if (authoritative && checkpoint.authority) {
         const a = checkpoint.authority as { hands: Record<string, KiwiCard[]>; peeks: Record<string, KiwiCard[]>; peekIds: Record<string, string>; stashes: Record<string, KiwiCard[]>; deck: KiwiCard[]; discard: KiwiCard[]; taken: Record<string, string>; towerStash: KiwiCard[] }
@@ -954,6 +965,8 @@ export const useRoomExplodingKiwi = (room: Room, participation?: RoomGamePartici
     },
     ownPrivate: value => {
       if (!value || typeof value !== 'object') return
+      sync.gotPrivate()
+      privateRevisionRef.current = stateRef.current.revision
       const data = value as { hand?: KiwiCard[]; peek?: KiwiCard[]; peekId?: string; stash?: KiwiCard[] }
       setHand(data.hand || []); setPeek(data.peek || []); setPeekId(data.peekId || ''); setStash(data.stash || [])
     },
@@ -1008,9 +1021,11 @@ export const useRoomExplodingKiwi = (room: Room, participation?: RoomGamePartici
       if (topic !== wireTopic || !participant) return
       let message: KiwiMessage & { epoch?: number; clockAt?: number }
       try { message = JSON.parse(decoder.decode(payload)) as KiwiMessage } catch { return }
+      if (!message || typeof message !== 'object') return
       if (message.type === 'hello' || message.type === 'request') {
-        if (ensureController()) sendCurrentState(participant.identity)
-        else void publish({ type: 'request' }, getControllerIdentity()).catch(() => undefined)
+        const current = stateRef.current
+        if (ensureController()) sendCurrentState(participant.identity,
+          message.gameId === current.gameId && message.revision === current.revision)
         return
       }
       if (message.type === 'state') {
@@ -1018,19 +1033,27 @@ export const useRoomExplodingKiwi = (room: Room, participation?: RoomGamePartici
         const candidate = parseState(recoveryRef.current?.enabled && typeof message.clockAt === 'number' ? shiftGameDeadlines(message.state, Date.now() - message.clockAt) : message.state)
         if (!candidate || participant.identity !== candidate.controllerIdentity) return
         const current = stateRef.current
-        if (candidate.controllerIdentity === current.controllerIdentity && candidate.revision <= current.revision) return
+        if (participant.identity !== getControllerIdentity(current) && !isEstablishedGame(room, current, candidate)) return
+        if (candidate.controllerIdentity === current.controllerIdentity && candidate.revision < current.revision) return
+        sync.gotState()
+        if (candidate.controllerIdentity === current.controllerIdentity && candidate.revision === current.revision) return
         applyState(candidate)
         if (!candidate.gameId || candidate.gameId !== current.gameId) { setHand([]); setPeek([]); setPeekId(''); setStash([]); privateRevisionRef.current = -1 }
-        if (candidate.gameId && candidate.players.some((item) => item.identity === room.localParticipant.identity)) void publish({ type: 'request' }, candidate.controllerIdentity).catch(() => undefined)
+        sync.expectPrivate(candidate)
         return
       }
       if (message.type === 'private') {
         if (recoveryRef.current?.enabled && !await recoveryRef.current.accepts(participant.identity, message.epoch)) return
         const current = stateRef.current
+        if (message.revision !== undefined && message.revision !== current.revision) {
+          if (message.revision > current.revision && participant.identity === getControllerIdentity()) sync.missingState()
+          return
+        }
         if (participant.identity !== current.controllerIdentity || message.gameId !== current.gameId || !current.players.some((item) => item.identity === room.localParticipant.identity)) return
         const revision = typeof message.revision === 'number' ? message.revision : current.revision
         if (revision < privateRevisionRef.current) return
         privateRevisionRef.current = revision
+        sync.gotPrivate()
         setHand(Array.isArray(message.hand) ? message.hand.flatMap((card) => { const parsed = parseCard(card); return parsed ? [parsed] : [] }) : [])
         setPeek(Array.isArray(message.peek) ? message.peek.flatMap((card) => { const parsed = parseCard(card); return parsed ? [parsed] : [] }) : [])
         setPeekId(typeof message.peekId === 'string' ? cleanText(message.peekId, 80) : `${message.gameId}:${revision}`)
@@ -1061,25 +1084,21 @@ export const useRoomExplodingKiwi = (room: Room, participation?: RoomGamePartici
       }
     }
     const onParticipantConnected = (participant?: RemoteParticipant) => {
-      void publish({ type: 'hello' }).catch(() => undefined)
-      if (participant && ensureController()) sendCurrentState(participant.identity)
-      else void publish({ type: 'request' }, getControllerIdentity()).catch(() => undefined)
+      if (participant && stateRef.current.revision && ensureController()) sendCurrentState(participant.identity)
       setParticipantRevision((revision) => revision + 1)
     }
     const onParticipantDisconnected = (participant?: RemoteParticipant) => { setParticipantRevision((revision) => revision + 1); if (participant?.identity === stateRef.current.controllerIdentity) ensureController() }
     room.on(RoomEvent.DataReceived, receive); room.on(RoomEvent.ParticipantConnected, onParticipantConnected)
     room.on(RoomEvent.ParticipantDisconnected, onParticipantDisconnected); room.on(RoomEvent.Reconnected, onParticipantConnected)
-    void publish({ type: 'hello' }).catch(() => undefined)
-    const requestTimer = window.setTimeout(() => { if (!ensureController()) void publish({ type: 'request' }, getControllerIdentity()).catch(() => undefined) }, 700)
     return () => {
-      window.clearTimeout(requestTimer); room.off(RoomEvent.DataReceived, receive); room.off(RoomEvent.ParticipantConnected, onParticipantConnected)
+      room.off(RoomEvent.DataReceived, receive); room.off(RoomEvent.ParticipantConnected, onParticipantConnected)
       room.off(RoomEvent.ParticipantDisconnected, onParticipantDisconnected); room.off(RoomEvent.Reconnected, onParticipantConnected)
       for (const timeout of pendingCommandsRef.current.values()) window.clearTimeout(timeout); pendingCommandsRef.current.clear()
     }
-  }, [applyState, ensureController, getControllerIdentity, performCommand, durableCommand, publish, room, sendCurrentState, wireTopic])
+  }, [applyState, ensureController, getControllerIdentity, performCommand, durableCommand, publish, room, sendCurrentState, wireTopic, sync])
 
   const start = useCallback((expansions: KiwiExpansion[] = [], excludedCards: KiwiCardType[] = []) => dispatch({ type: 'start', expansions, excludedCards }), [dispatch])
-  const reset = useCallback(() => dispatch({ type: 'reset' }), [dispatch])
+  const reset = useCallback(() => dispatch({ type: 'reset', gameId: state.gameId }), [dispatch, state.gameId])
   const draw = useCallback(() => dispatch({ type: 'draw' }), [dispatch])
   const play = useCallback((cardIds: string[], targetIdentity = '', namedCardType?: KiwiCardType) => dispatch({ type: 'play', cardIds, targetIdentity, namedCardType }), [dispatch])
   const defuse = useCallback((cardId: string, position: number, reviveIdentity?: string, secondPosition?: number) => dispatch({ type: 'defuse', cardId, position, reviveIdentity, secondPosition }), [dispatch])

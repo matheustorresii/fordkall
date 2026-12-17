@@ -1,3 +1,4 @@
+import { useGameAccess } from './GameParticipationContext'
 import { useEffect, useState, type ComponentProps, type CSSProperties } from 'react'
 import type { ParticipantMedia } from '../../types'
 import type { useRoomPoker } from '../../hooks/useRoomPoker'
@@ -13,6 +14,7 @@ import {
   type PokerState,
 } from '../../games/poker'
 import { Icon } from '../ui/Icon'
+import { GameCamera } from './GameCamera'
 import { arrangeSeats, GameError, GameHud, GameLobby, GameModal as TableModal } from './GameTable'
 import { PokerCardFace } from './PokerCardFace'
 import { PokerResultView } from './PokerResultView'
@@ -79,7 +81,8 @@ export const PokerStage = ({ game, participants, onExit, onOpenGameHub }: Props)
   const [raiseTotal, setRaiseTotal] = useState(20)
   const [submittedTurn, setSubmittedTurn] = useState('')
   const [now, setNow] = useState(Date.now)
-  const identity = participants.find((p) => p.isLocal)?.id ?? ''
+  const { participating, canManage, canStart, reason } = useGameAccess()
+  const identity = participating ? participants.find((p) => p.isLocal)?.id ?? '' : ''
   const local = state.players.find((p) => p.identity === identity)
   const legal = pokerLegalActions(state, identity)
   const seats = arrangeSeats(state.players, identity)
@@ -154,6 +157,7 @@ export const PokerStage = ({ game, participants, onExit, onOpenGameHub }: Props)
       <GameHud
         onExit={onExit}
         onOpenGameHub={onOpenGameHub}
+        onEnd={state.gameId && canManage ? () => setModal('end') : undefined}
         subtitle={
           state.phase === 'lobby'
             ? '2–6 jogadores'
@@ -253,7 +257,6 @@ export const PokerStage = ({ game, participants, onExit, onOpenGameHub }: Props)
               const [x, y] = positions[seats.length]?.[index] ?? [50, 50]
               const active = player.identity === state.current,
                 won = (result?.payouts[player.identity] ?? 0) > 0
-              const avatar = participants.find((p) => p.id === player.identity)?.avatarDataUrl
               const revealed = state.revealed[player.identity]
               return (
                 <div
@@ -272,19 +275,7 @@ export const PokerStage = ({ game, participants, onExit, onOpenGameHub }: Props)
                     </span>
                   )}
                   <span className="poker-seat__portrait">
-                    {avatar ? (
-                      <img alt="" src={avatar} />
-                    ) : (
-                      <b>
-                        {player.name
-                          .trim()
-                          .split(/\s+/)
-                          .slice(0, 2)
-                          .map((part) => part[0])
-                          .join('')
-                          .toUpperCase()}
-                      </b>
-                    )}
+                    <GameCamera id={player.identity} name={player.name} />
                     {active && seconds !== null && <span className="poker-seat__timer">{seconds}</span>}
                   </span>
                   <strong className="poker-seat__name" title={player.name}>
@@ -435,6 +426,8 @@ export const PokerStage = ({ game, participants, onExit, onOpenGameHub }: Props)
                     {local && (
                       <button
                         className="game-action game-action--primary"
+                        disabled={!canResume && !canStart}
+                        title={canResume ? '' : reason}
                         onClick={() => canResume ? game.resume() : setModal('restart')}
                         type="button"
                       >
@@ -675,7 +668,7 @@ export const PokerStage = ({ game, participants, onExit, onOpenGameHub }: Props)
           <p className="game-modal__hint">Cada pessoa volta a ter {chips(state.settings.startingStack)} fichas. Este é um novo jogo, não a próxima mão.</p>
           <div className="game-modal__actions">
             <button className="game-action" onClick={() => setModal(null)} type="button">Manter resultado</button>
-            <button className="game-action game-action--primary" onClick={() => { if (game.start(state.settings)) setModal(null) }} type="button">Iniciar nova partida</button>
+            <button className="game-action game-action--primary" disabled={!canStart} onClick={() => { if (game.start(state.settings)) setModal(null) }} type="button">Iniciar nova partida</button>
           </div>
         </GameModal>
       ) : modal === 'history' ? (
@@ -710,7 +703,8 @@ export const PokerStage = ({ game, participants, onExit, onOpenGameHub }: Props)
           title="Opções da mesa"
         >
           <div className="poker-menu">
-            {state.phase === 'finished' && <button className="game-action" onClick={() => setModal('restart')} type="button">Nova partida · reiniciar fichas</button>}
+            {state.phase === 'finished' && reason && <p className="game-modal__hint">{reason}</p>}
+            {state.phase === 'finished' && canStart && <button className="game-action" onClick={() => setModal('restart')} type="button">Nova partida · reiniciar fichas</button>}
             <button className="game-action" onClick={() => setModal('rules')} type="button">
               Como jogar
             </button>
@@ -737,6 +731,7 @@ export const PokerStage = ({ game, participants, onExit, onOpenGameHub }: Props)
             </button>
             <button
               className="game-action game-action--danger"
+              disabled={!canManage}
               onClick={() => {
                 if (game.reset()) setModal(null)
               }}

@@ -208,6 +208,9 @@ export const syncImpostor = (
 ) => {
   const e = structuredClone(original),
     connected = new Set(members.map((p) => p.identity))
+  for (const id of Object.keys(e.secrets)) {
+    if (!connected.has(id)) e.secrets[id] = { word: '' }
+  }
   e.state.players = e.state.players.filter((p) => connected.has(p.identity))
   e.state.requests = e.state.requests.filter((x) => connected.has(x))
   e.ballots = Object.fromEntries(
@@ -289,6 +292,7 @@ export interface GarticState {
 }
 export interface GarticEngine {
   state: GarticState
+  customWords: string[]
   word: string
   choices: string[]
   secrets: Record<string, GarticSecret>
@@ -326,21 +330,25 @@ export const readGarticSettings = (v: unknown): GarticSettings | null => {
     s.rounds >= 1 &&
     s.rounds <= 5 &&
     safeText(s.customWords, 2000)
-    ? { ...s }
+    ? { mode: s.mode, seconds: s.seconds, rounds: s.rounds, customWords: s.customWords }
     : null
 }
-const words = (e: GarticEngine) =>
-  e.state.settings.customWords
+const words = (customWords: string) =>
+  customWords
     .split(/[\n,]/)
     .map((w) => w.trim())
     .filter((w) => w.length > 0 && w.length <= 60)
 const prepareTurn = (e: GarticEngine, now: number) => {
   const s = e.state
+  // Earlier checkpoints stored the word list in the game settings.
+  e.customWords ??= words(s.settings.customWords)
+  s.settings.customWords = ''
   s.stepId = id()
   s.actor = s.players[s.turn % s.players.length]!.identity
   s.guessed = []
   s.messages = []
   s.reveal = ''
+  s.wordShape = ''
   s.deadline = now + 30_000
   if (s.settings.mode === 'telephone') {
     s.phase = s.turn === 0 ? 'prompt' : s.turn % 2 ? 'drawing' : 'guessing'
@@ -364,8 +372,7 @@ const prepareTurn = (e: GarticEngine, now: number) => {
     s.phase = 'choosing'
     s.boardId = id()
     s.boardArtist = s.actor
-    const customWords = words(e)
-    const pool = customWords.length ? customWords : GARTIC_DEFAULT_WORDS
+    const pool = e.customWords.length ? e.customWords : GARTIC_DEFAULT_WORDS
     e.choices = [
       ...new Set(Array.from({ length: 20 }, () => pick(pool))),
     ].slice(0, 3)
@@ -398,8 +405,10 @@ export const createGartic = (
       ...emptyGarticState(controller),
       gameId: id(),
       players: players.map((p, i) => ({ ...p, score: 0, team: i % 2 })),
-      settings,
+      settings: { ...settings, customWords: '' },
     },
+    // The list may contain only the exact answer. Keep it with the private deck.
+    customWords: words(settings.customWords),
     word: '',
     choices: [],
     secrets: {},
@@ -566,6 +575,10 @@ export const syncGartic = (
     s = e.state,
     ids = new Set(members.map((p) => p.identity))
   if (s.players.every((p) => ids.has(p.identity))) return e
+  for (const id of Object.keys(e.secrets)) {
+    if (!ids.has(id)) e.secrets[id] = { word: '', choices: [] }
+  }
+  if (s.phase === 'finished') return e
   s.players = s.players.filter((p) => ids.has(p.identity))
   s.guessed = s.guessed.filter((p) => ids.has(p))
   if (s.players.length < 2 || s.settings.mode === 'telephone') {
@@ -629,7 +642,7 @@ export const parseGarticState = (v: unknown): GarticState | null => {
     s.messages.length <= 12 &&
     s.messages.every(
       (m) =>
-        safeText(m.name, 80) &&
+        m && safeText(m.name, 80) &&
         safeText(m.text, 120) &&
         typeof m.correct === 'boolean',
     ) &&
@@ -648,5 +661,5 @@ const validPartyBase = (s: ImpostorState | GarticState) =>
   s.revision >= 0 &&
   Array.isArray(s.players) &&
   s.players.length <= 12 &&
-  s.players.every((p) => safeText(p.identity, 128) && safeText(p.name, 80)) &&
+  s.players.every((p) => p && safeText(p.identity, 128) && safeText(p.name, 80)) &&
   new Set(s.players.map((p) => p.identity)).size === s.players.length

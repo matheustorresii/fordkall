@@ -1,0 +1,117 @@
+#kall-turmas {
+  .cover-0 {
+    --hero: none;
+    --field: light-dark(#f2e8db, #312d3c);
+  }
+  .cover-1 {
+    --field: #ffd69e;
+  }
+  .cover-2 {
+    --hero: url(som.webp);
+    --field: #b6f4a7;
+  }
+  .cover-3 {
+    --hero: url(filme.webp);
+    --field: #dfb1f3;
+  }
+  .hero {
+    background: var(--field);
+  }
+  .hero .activeList .portrait {
+    box-shadow: 0 0 0 2px var(--field);
+  }
+  .hero.cover-0 {
+    min-height: 136px;
+  }
+  .change-art {
+    width: 30px;
+    height: 30px;
+    background: #fff9ece0;
+    color: #201915;
+  }
+  .change-art:hover {
+    color: #201915;
+    background: #fff;
+  }
+  .cover-options {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 9px;
+  }
+  .cover-choice {
+    position: relative;
+    padding: 5px 5px 9px;
+    flex-direction: column;
+    font-size: 13px;
+    background: var(--tint);
+  }
+  .cover-choice[aria-pressed='true'] {
+    outline: 2px solid var(--pop);
+    outline-offset: 0;
+  }
+  .cover-choice i {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    top: 9px;
+    left: 9px;
+    background: var(--pop);
+    color: #241617;
+    width: 23px;
+    height: 23px;
+    border-radius: 50%;
+  }
+  .sample {
+    width: 100%;
+    aspect-ratio: 2.25;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    background: var(--field) var(--hero) right bottom / auto 100% no-repeat;
+  }
+  .cover-preview {
+    min-height: 128px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .cover-preview strong {
+    max-width: 115px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 16px;
+  }
+  .groupcreate .sample {
+    max-height: 55px;
+    background-position: 80% 50%;
+  }
+  .groupcreate .options {
+    max-height: clamp(112px, 31dvh, 235px);
+  }
+  .groupcreate .cover-options {
+    margin-top: -8px;
+  }
+}
+:root[data-theme='dark'] #kall-turmas {
+  .cover-1 {
+    --hero: url(sofa-noite.webp);
+    --field: #1e1331;
+  }
+  .cover-2 {
+    --hero: url(som-noite.webp);
+    --field: #04292a;
+  }
+  .cover-3 {
+    --hero: url(filme-noite.webp);
+    --field: #301a40;
+  }
+}
+@container turmas (max-width:429px) {
+  #kall-turmas .change-art {
+    width: 26px;
+    height: 26px;
+  }
+  #kall-turmas .hero.cover-0 {
+    min-height: 125px;
+  }
+}

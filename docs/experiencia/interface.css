@@ -1,0 +1,1799 @@
+/* Identidade e componentes do estudo isolados do aplicativo. */
+#fk {
+  --bg: light-dark(#f6f7fa, #101115);
+  --surface: light-dark(#fff, #1b1c22);
+  --alt: light-dark(#edeef4, #25262e);
+  --line: light-dark(#dedfe8, #30313a);
+  --ink: light-dark(#1b1b24, #f5f5f8);
+  --muted: light-dark(#595e70, #a6a8b7);
+  --green: light-dark(#365a0b, var(--accent));
+  --bright: light-dark(#19603c, #6fe2aa);
+  --danger: light-dark(#a5263e, #ff8993);
+  --redbg: light-dark(#ffdce2, #4c242c);
+  --pad: clamp(26px, 3.6cqw, 60px);
+  --avatar: url(arte/perfis.webp);
+  --covers: url(arte/salas.webp);
+  --logo: url(../../public/favicon.svg);
+  --min: 690px;
+  --head: 74px;
+  --dock: 90px;
+  container: fk / inline-size;
+  font:
+    14px/1.45 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  text-align: left;
+  letter-spacing: -0.012em;
+  border-radius: 14px;
+  isolation: isolate;
+}
+#demo + #fk {
+  border-radius: 0;
+}
+#fk {
+  * {
+    box-sizing: border-box;
+    min-width: 0;
+  }
+  .app {
+    min-height: var(--min);
+    position: relative;
+  }
+  .app > nav {
+    display: none;
+  }
+  .access [role='alert'] {
+    color: var(--danger);
+  }
+  button,
+  input,
+  select,
+  dialog {
+    color: inherit;
+    font: inherit;
+    margin: 0;
+    border: none;
+    background: none;
+    letter-spacing: inherit;
+  }
+  button,
+  .row,
+  .actions,
+  .profile,
+  .brand,
+  .section,
+  .headline,
+  nav,
+  .filters,
+  .tabs,
+  .members,
+  .roominfo,
+  .live,
+  .person,
+  .stack,
+  .search,
+  .recent,
+  .top,
+  .mini,
+  .dock,
+  .tools,
+  .calltop,
+  .checks,
+  .gamefilters,
+  .notice,
+  .composer,
+  .track,
+  h2,
+  small {
+    display: flex;
+    align-items: center;
+  }
+  button {
+    font-size: 14px;
+    font-weight: 570;
+    gap: 8px;
+    line-height: 1.3;
+    justify-content: center;
+    padding: 0;
+    text-align: left;
+    transition:
+      background-color 0.15s,
+      color 0.15s,
+      box-shadow 0.15s;
+  }
+  button:hover {
+    color: var(--green);
+  }
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 3px solid #7e9eff;
+    outline-offset: 2px;
+  }
+  button svg,
+  svg,
+  .av,
+  .cover,
+  .badge {
+    flex: none;
+  }
+  input,
+  select {
+    width: 100%;
+    font-size: 14px;
+    padding: 11px 13px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background-color: var(--bg);
+    line-height: 1.35;
+  }
+  input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  input[readonly] {
+    color: var(--muted);
+  }
+  h1,
+  h2,
+  h3,
+  p,
+  hr {
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+  h1,
+  h2,
+  h3,
+  .brand {
+    line-height: 1.18;
+    letter-spacing: -0.035em;
+    font-weight: 720;
+  }
+  h1 {
+    font-size: clamp(31px, 2.7cqw, 42px);
+  }
+  h2 {
+    font-size: 20px;
+    gap: 9px;
+  }
+  h3 {
+    font-size: 17px;
+  }
+  strong {
+    font-weight: 610;
+  }
+  small,
+  .date,
+  .stamp,
+  .members,
+  .code,
+  .hint,
+  .today {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 420;
+    line-height: 1.5;
+    gap: 5px;
+  }
+  .row,
+  .actions {
+    gap: 12px;
+  }
+  .section,
+  .headline,
+  .filters,
+  .roominfo {
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .primary,
+  .plain,
+  .join,
+  .exit,
+  .on,
+  .rejoin {
+    min-height: 42px;
+    padding: 0 17px;
+    border-radius: 11px;
+    white-space: nowrap;
+  }
+  .primary,
+  .composer button {
+    background: var(--accent);
+    color: #17230e;
+    font-weight: 670;
+  }
+  .primary:hover,
+  .composer button:hover {
+    color: #151d10;
+    background: color-mix(in srgb, var(--accent) 84%, white);
+  }
+  .plain,
+  .rejoin {
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .plain:hover,
+  .rejoin:hover,
+  .icon:hover,
+  .thread:hover,
+  .game:hover {
+    background: var(--alt);
+    color: var(--ink);
+  }
+  .icon {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border-radius: 10px;
+    color: var(--muted);
+  }
+  .on,
+  .join {
+    color: var(--green);
+    background: color-mix(in srgb, var(--green) 12%, transparent);
+    font-weight: 620;
+  }
+  .join:hover,
+  .on:hover {
+    background: color-mix(in srgb, var(--green) 22%, transparent);
+  }
+  .av {
+    position: relative;
+    display: inline-block;
+    width: var(--sz);
+    height: var(--sz);
+    border-radius: 50%;
+    background-image: var(--avatar);
+    background-size: 303% auto;
+    background-color: var(--alt);
+  }
+  .av i {
+    position: absolute;
+    bottom: 0;
+    right: -1px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid var(--bg);
+    background: #55d994;
+  }
+  .cover {
+    position: relative;
+    overflow: hidden;
+    container-type: size;
+    background: var(--alt);
+  }
+  .cover:before {
+    content: '';
+    display: block;
+    position: absolute;
+    inset: 0;
+    background-image: var(--covers);
+    background-size: max(100%, 610cqh) auto;
+    background-position: var(--x) var(--y);
+  }
+  .art0 {
+    --x: 65%;
+    --y: 0.2%;
+  }
+  .art1 {
+    --x: 66%;
+    --y: 33.35%;
+  }
+  .art2 {
+    --x: 82%;
+    --y: 66.65%;
+  }
+  .art3 {
+    --x: 21%;
+    --y: 99.8%;
+  }
+  .brand {
+    gap: 10px;
+    font-size: 22px;
+    letter-spacing: -0.05em;
+    font-weight: 800;
+  }
+  .brand i {
+    width: 36px;
+    height: 36px;
+    background: var(--logo) center/contain no-repeat;
+  }
+  .logo {
+    justify-self: start;
+  }
+  .logo:hover,
+  .profile:hover {
+    color: var(--ink);
+  }
+  .top {
+    height: var(--head);
+    padding: 0 var(--pad);
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .top .actions {
+    justify-self: end;
+  }
+  .profile {
+    gap: 10px;
+    border-left: 1px solid var(--line);
+    padding-left: 20px;
+  }
+  .profile svg,
+  .histories svg,
+  .rejoin svg,
+  .row > svg {
+    color: var(--muted);
+  }
+  nav {
+    height: 100%;
+    gap: clamp(20px, 3cqw, 47px);
+  }
+  nav button {
+    height: 100%;
+    color: var(--muted);
+    position: relative;
+    font-size: 15px;
+    gap: 9px;
+  }
+  nav button[aria-current='page'] {
+    color: var(--green);
+  }
+  nav button[aria-current='page']:after {
+    content: '';
+    position: absolute;
+    height: 3px;
+    bottom: -1px;
+    inset-inline: 0;
+    background: var(--green);
+    border-radius: 3px;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 19px;
+    min-width: 19px;
+    padding: 0 5px;
+    background: var(--accent);
+    color: #162210;
+    font-size: 11px;
+    font-weight: 750;
+    border-radius: 14px;
+  }
+  .home {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(288px, 25cqw, 370px);
+    max-width: 1660px;
+    margin: auto;
+    min-height: calc(var(--min) - var(--head));
+  }
+  .rooms {
+    padding: clamp(28px, 3cqw, 48px) var(--pad);
+  }
+  .filters {
+    margin: 30px 0 20px;
+  }
+  .tabs {
+    gap: 24px;
+  }
+  .tabs button {
+    color: var(--muted);
+    position: relative;
+    min-height: 39px;
+    gap: 7px;
+  }
+  .tabs button[aria-pressed='true'] {
+    color: var(--ink);
+  }
+  .tabs button[aria-pressed='true']:after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    inset-inline: 0;
+    height: 2px;
+    background: var(--green);
+  }
+  .tabs b,
+  h2 small {
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-weight: 620;
+    color: var(--muted);
+    font-size: 12px;
+    background: var(--alt);
+  }
+  .search {
+    position: relative;
+    color: var(--muted);
+  }
+  .search svg {
+    position: absolute;
+    left: 12px;
+  }
+  .search input {
+    padding: 10px 10px 10px 37px;
+    color: var(--ink);
+    width: clamp(216px, 18cqw, 285px);
+    background: var(--surface);
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  .room {
+    background: var(--surface);
+    border-radius: var(--curve);
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .art {
+    position: relative;
+  }
+  .art .cover {
+    height: clamp(112px, 10.4cqw, 168px);
+  }
+  .live,
+  .art .fav,
+  .tilelabel,
+  .talking {
+    position: absolute;
+    background: rgba(14, 14, 24, 0.83);
+    color: #fff;
+    backdrop-filter: blur(10px);
+  }
+  .live {
+    left: 14px;
+    top: 14px;
+    gap: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 8px;
+  }
+  .live svg,
+  .talking svg {
+    color: var(--accent);
+    stroke-width: 2.4;
+  }
+  .art .fav {
+    right: 14px;
+    top: 12px;
+    border-radius: 50%;
+    width: 35px;
+    height: 35px;
+  }
+  .fav.saved svg {
+    color: var(--green);
+    fill: currentColor;
+  }
+  .art .fav.saved svg {
+    color: var(--accent);
+  }
+  .art .fav:hover {
+    background: #13131b;
+  }
+  .roominfo {
+    padding: 18px 20px 0;
+  }
+  .roominfo h2 {
+    font-size: clamp(19px, 1.55cqw, 24px);
+    margin-bottom: 4px;
+  }
+  .code {
+    font:
+      12px/1.4 ui-monospace,
+      monospace;
+    letter-spacing: 0.03em;
+  }
+  .join {
+    min-height: 39px;
+    border-radius: 10px;
+    padding: 0 17px;
+  }
+  .members {
+    padding: 17px 20px 20px;
+    gap: 12px;
+  }
+  .members > span,
+  .flextext strong,
+  .thread small {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stack {
+    padding-left: 7px;
+    flex: none;
+  }
+  .stack .av {
+    margin-left: -7px;
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+  .histories {
+    margin: 36px 0 16px;
+  }
+  .histories small {
+    font-size: 12px;
+  }
+  .recents {
+    padding: 0 19px;
+    border-radius: var(--curve);
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .recent {
+    gap: 14px;
+    padding: 14px 0;
+  }
+  .recent + .recent {
+    border-top: 1px solid var(--line);
+  }
+  .recent .cover {
+    width: 65px;
+    height: 48px;
+    border-radius: 9px;
+  }
+  .recent .art0 {
+    --x: 73%;
+  }
+  .recent .art1 {
+    --x: 91%;
+  }
+  .recent .art2 {
+    --x: 91%;
+  }
+  .recent .art3 {
+    --x: 67%;
+  }
+  .flextext {
+    display: block;
+    flex: 1;
+    text-align: left;
+  }
+  .flextext strong {
+    font-size: 15px;
+    letter-spacing: -0.02em;
+  }
+  .flextext small {
+    margin-top: 3px;
+    font-size: 13px;
+  }
+  .recent .date {
+    margin: 0 10px;
+  }
+  .rejoin {
+    padding: 0 12px;
+    min-height: 35px;
+    font-size: 13px;
+  }
+  .social,
+  .inbox {
+    padding: clamp(28px, 3cqw, 48px) clamp(21px, 2.2cqw, 34px);
+  }
+  .social {
+    border-left: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 36%, var(--bg));
+  }
+  .social .section,
+  .inbox .section {
+    margin-bottom: 16px;
+    min-height: 32px;
+  }
+  .social h2 {
+    font-size: 17px;
+    letter-spacing: -0.022em;
+  }
+  .social hr {
+    height: 1px;
+    background: var(--line);
+    margin: 21px 0;
+  }
+  .sub {
+    color: var(--muted);
+    font-size: 12px;
+    gap: 4px;
+  }
+  .thread,
+  .person,
+  .who {
+    gap: 12px;
+    justify-content: start;
+  }
+  .thread {
+    width: calc(100% + 20px);
+    margin: 0 -10px;
+    padding: 11px 10px;
+    border-radius: 11px;
+  }
+  .thread .flextext strong,
+  .who .flextext strong {
+    font-size: 14px;
+  }
+  .stamp {
+    display: grid;
+    gap: 4px;
+    justify-items: end;
+    align-self: start;
+    font-size: 11px;
+  }
+  .person {
+    padding: 8px 0;
+  }
+  .who {
+    flex: 1;
+    text-align: left;
+  }
+  .person .icon {
+    width: 35px;
+  }
+  .person .icon svg {
+    width: 17px;
+  }
+  .social .person .flextext small {
+    font-size: 12px;
+  }
+  .who:hover .flextext strong,
+  .sub:hover,
+  .text {
+    color: var(--green);
+  }
+  .none,
+  .tableview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 14px;
+    padding: 38px 18px;
+    background: var(--surface);
+    border-radius: var(--curve);
+  }
+  .none p,
+  .tableview p,
+  .box p,
+  .access p,
+  .music p {
+    color: var(--muted);
+  }
+  .none > svg,
+  .tableview > svg {
+    color: var(--green);
+  }
+}
+#fk.simple .art .cover {
+  background: var(--alt);
+  height: 65px;
+}
+#fk.simple .art .cover:before {
+  display: none;
+}
+#demo + #fk button,
+#demo + #fk select {
+  cursor: pointer;
+}
+#fk {
+  .split {
+    display: grid;
+    grid-template-columns: clamp(300px, 27cqw, 415px) minmax(0, 1fr);
+    height: calc(var(--min) - var(--head));
+    min-height: 475px;
+  }
+  .inbox,
+  .talk,
+  .stage,
+  .panel {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .inbox {
+    border-right: 1px solid var(--line);
+  }
+  .thread.current {
+    background: var(--alt);
+  }
+  .talk,
+  .panel,
+  .stage,
+  .music,
+  .catalog {
+    display: flex;
+    flex-direction: column;
+  }
+  .talk {
+    padding: 16px var(--pad) 25px;
+  }
+  .talk .person {
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 20px;
+  }
+  .general,
+  .gamebadge {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    background: var(--alt);
+    border-radius: 50%;
+    flex: none;
+  }
+  .talk .back {
+    display: none;
+  }
+  .message {
+    display: flex;
+    gap: 12px;
+    align-items: start;
+    padding: 11px 0;
+  }
+  .message p,
+  .box p {
+    overflow-wrap: anywhere;
+    margin-top: 3px;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  time {
+    font-size: 12px;
+    color: var(--muted);
+    margin-left: 6px;
+  }
+  .feed {
+    overflow: auto;
+    flex: 1;
+    padding: 12px 0;
+    min-height: 100px;
+  }
+  .today {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    font-size: 12px;
+    margin: 12px 0;
+  }
+  .today:before,
+  .today:after {
+    content: '';
+    height: 1px;
+    flex: 1;
+    background: var(--line);
+  }
+  .composer {
+    gap: 6px;
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 5px;
+    background: var(--surface);
+  }
+  .composer input {
+    border: 0;
+    background: none;
+    flex: 1;
+    padding: 10px;
+  }
+  .composer button {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    border-radius: 10px;
+  }
+  .people {
+    max-width: 940px;
+    padding: 36px var(--pad);
+    margin: auto;
+  }
+  .people .results {
+    margin: 24px 0;
+  }
+  .people .person {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .people .icon {
+    width: 44px;
+    height: 44px;
+    background: var(--surface);
+  }
+  .people .icon:hover {
+    background: var(--alt);
+  }
+  .in-call .split {
+    height: calc(var(--min) - var(--head) - 80px);
+  }
+  .mini {
+    position: sticky;
+    bottom: 15px;
+    gap: 6px;
+    background: var(--surface);
+    color: var(--ink);
+    width: fit-content;
+    max-width: calc(100% - 20px);
+    margin: 0 auto 15px;
+    padding: 9px;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    box-shadow: 0 10px 38px #0004;
+    z-index: 3;
+  }
+  .return {
+    color: var(--green);
+    padding: 0 12px;
+  }
+  .return span {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .call {
+    display: grid;
+    grid-template-rows: var(--head) minmax(0, 1fr) var(--dock);
+    height: var(--min);
+    min-height: 510px;
+  }
+  .calltop {
+    border-bottom: 1px solid var(--line);
+    gap: 15px;
+    padding: 0 24px;
+  }
+  .calltop .flextext h2 {
+    font-size: 18px;
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .calltop small {
+    font-size: 12px;
+  }
+  .tools {
+    gap: 7px;
+    padding-left: 16px;
+    border-left: 1px solid var(--line);
+  }
+  .workspace {
+    display: flex;
+    min-height: 0;
+    gap: 18px;
+    padding: 20px 24px 0;
+  }
+  .stage {
+    flex: 1;
+    gap: 14px;
+    position: relative;
+  }
+  .panel {
+    width: clamp(306px, 27cqw, 398px);
+    background: var(--surface);
+    border-radius: var(--curve);
+    padding: 14px 19px 18px;
+    flex: none;
+    border: 1px solid var(--line);
+  }
+  .panel .hint {
+    margin: 7px 0;
+    font-size: 13px;
+  }
+  .panel h2 {
+    font-size: 18px;
+  }
+  .panel .composer {
+    background: var(--bg);
+  }
+  .panel .who {
+    flex: none;
+    padding: 11px 0;
+  }
+  .panel .who svg {
+    margin-left: auto;
+  }
+  .gallery {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: minmax(130px, 1fr);
+    flex: 1;
+    gap: 14px;
+  }
+  .gallery.solo {
+    grid-template-columns: 1fr;
+  }
+  .tile {
+    isolation: isolate;
+    position: relative;
+    overflow: hidden;
+    color: white;
+    background: #17161c;
+    border-radius: var(--curve);
+  }
+  .tile:hover {
+    color: white;
+    box-shadow: inset 0 0 0 2px #fff7;
+  }
+  .tile .cover,
+  .shade,
+  .preview .cover,
+  .welcome .cover {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+  .tile .cover {
+    filter: blur(4px) saturate(0.78);
+    transform: scale(1.06);
+  }
+  .shade {
+    background: linear-gradient(#110d188c, #100d1b63 35%, #0e0d16bb 100%);
+  }
+  .tile .av,
+  .preview .av {
+    box-shadow:
+      0 0 0 4px #ffffff30,
+      0 3px 30px #0e0d1630;
+  }
+  .speaking {
+    border: 2px solid var(--accent);
+  }
+  .tilelabel,
+  .talking,
+  .fakecam {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    left: 12px;
+    bottom: 12px;
+    padding: 6px 9px;
+    border-radius: 8px;
+  }
+  .talking {
+    inset: 12px 12px auto auto;
+    border-radius: 50%;
+    padding: 8px;
+  }
+  .fakecam {
+    background: #15151b;
+  }
+  .dock {
+    gap: 9px;
+    justify-content: center;
+    padding: 14px;
+  }
+  .dock button,
+  .mini button:not(.return) {
+    height: 46px;
+    color: var(--ink);
+    background: var(--alt);
+    border-radius: 13px;
+  }
+  .dock .icon,
+  .mini .icon {
+    width: 46px;
+    min-height: 0;
+    padding: 0;
+  }
+  .dock .icon svg {
+    width: 20px;
+    height: 20px;
+  }
+  .dock button:hover,
+  .mini button:not(.return):hover {
+    background: var(--line);
+  }
+  .dock .muted,
+  .mini button.muted:not(.return) {
+    background: var(--redbg);
+    color: var(--danger);
+  }
+  .dock .on,
+  .tools .on,
+  .checks .on {
+    color: var(--green);
+    background: color-mix(in srgb, var(--green) 14%, transparent);
+  }
+  .tools .on {
+    padding: 0;
+  }
+  .dock .games {
+    padding: 0 15px;
+  }
+  .dock .exit,
+  .mini button.exit:not(.return) {
+    background: #da354b;
+    color: white;
+    margin-left: 12px;
+  }
+  .dock .exit:hover,
+  .mini button.exit:not(.return):hover {
+    background: #c5223d;
+  }
+  .catalog {
+    max-width: 1080px;
+    width: 100%;
+    margin: 0 auto;
+    gap: 19px;
+    padding: 12px;
+  }
+  .catalog h2 {
+    font-size: 27px;
+  }
+  .gamefilters,
+  .notice {
+    gap: 12px;
+  }
+  .gamefilters select {
+    width: auto;
+    background: var(--surface);
+  }
+  .gamelist {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+    gap: 12px;
+  }
+  .game {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--curve);
+    min-height: 96px;
+    padding: 16px;
+    gap: 13px;
+  }
+  .game > svg {
+    color: var(--muted);
+  }
+  .gamebadge {
+    border-radius: 15px;
+    width: 54px;
+    height: 54px;
+    background: var(--gamecolor);
+    color: #232034;
+    transform: rotate(-5deg);
+  }
+  .g0 {
+    --gamecolor: #d5b9ff;
+  }
+  .g1 {
+    --gamecolor: #ffb783;
+  }
+  .g2 {
+    --gamecolor: #9cdaff;
+  }
+  .g3 {
+    --gamecolor: #b8efbb;
+  }
+  .g4 {
+    --gamecolor: #ffacbe;
+  }
+  .tableview {
+    flex: 1;
+  }
+  .notice,
+  .playing {
+    padding: 10px 14px;
+    background: var(--surface);
+    border-radius: 12px;
+    flex: none;
+  }
+  .notice button {
+    margin-left: auto;
+    min-height: 36px;
+  }
+  .playing,
+  .music .chosen {
+    color: var(--green);
+  }
+  .music {
+    gap: 14px;
+    margin-top: 12px;
+    overflow: auto;
+  }
+  .music .cover {
+    height: 120px;
+    border-radius: 12px;
+  }
+  .music .track {
+    gap: 12px;
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+  }
+  .music h3 {
+    margin-top: 10px;
+  }
+  dialog {
+    padding: 0;
+    border-radius: 20px;
+    margin: auto;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    width: min(420px, calc(100% - 28px));
+    max-height: 95%;
+    box-shadow: 0 26px 95px #0006;
+  }
+  dialog::backdrop {
+    background: #08080eb8;
+    backdrop-filter: blur(4px);
+  }
+  .box,
+  .access,
+  .codeform {
+    display: flex;
+    flex-direction: column;
+    gap: 17px;
+  }
+  .box,
+  .access {
+    padding: 28px;
+  }
+  .box {
+    position: relative;
+  }
+  .box .close {
+    position: absolute;
+    right: 14px;
+    top: 14px;
+    z-index: 2;
+    background: var(--surface);
+    border-radius: 50%;
+  }
+  .box h2 {
+    font-size: 23px;
+    padding-right: 32px;
+  }
+  .box h2 + p,
+  .access h1 + p,
+  .music h3 + p {
+    margin-top: -9px;
+  }
+  .box p svg {
+    vertical-align: middle;
+    margin-right: 3px;
+  }
+  .box label,
+  .access label {
+    display: grid;
+    gap: 7px;
+    font-weight: 590;
+  }
+  .box input,
+  .box select,
+  .access input {
+    font-weight: 400;
+  }
+  .box input[type='range'] {
+    padding: 8px 0;
+    accent-color: var(--green);
+  }
+  .box [role='alert'] {
+    color: var(--danger);
+  }
+  .box [role='alert']:empty {
+    display: none;
+  }
+  .box .primary,
+  .access .primary {
+    min-height: 46px;
+  }
+  .checks {
+    gap: 8px;
+  }
+  .checks button {
+    flex: 1;
+    font-size: 13px;
+    padding: 0 8px;
+  }
+  .selected {
+    border-radius: 50%;
+    outline: 3px solid var(--green);
+    outline-offset: 2px;
+  }
+  .preview,
+  .welcome {
+    display: grid;
+    place-items: center;
+    height: 140px;
+    position: relative;
+    isolation: isolate;
+  }
+  .preview {
+    margin: -28px -28px 4px;
+  }
+  .welcome:after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #100d21be, transparent);
+    z-index: -1;
+  }
+  .auth {
+    min-height: var(--min);
+    display: grid;
+    place-items: center;
+    padding: 16px;
+  }
+  .auth section {
+    width: min(440px, 100%);
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--curve);
+  }
+  .auth h1 {
+    font-size: 27px;
+  }
+  .welcome {
+    color: white;
+    justify-content: start;
+    padding: 0 28px;
+  }
+  .access small {
+    justify-content: center;
+  }
+}
+@container fk (max-width:990px) {
+  #fk {
+    .home {
+      grid-template-columns: 1fr;
+    }
+    .social {
+      display: none;
+    }
+    .art .cover {
+      height: 14cqw;
+    }
+    .profile span:not(.av),
+    .profile svg {
+      display: none;
+    }
+    .profile {
+      padding-left: 14px;
+    }
+    .top,
+    .rooms,
+    .talk,
+    .people {
+      padding-inline: 23px;
+    }
+    .workspace {
+      padding: 15px 15px 0;
+      gap: 12px;
+    }
+    .tile .av {
+      --sz: 72px !important;
+    }
+    .gallery {
+      gap: 10px;
+    }
+    .panel {
+      width: 290px;
+      padding: 12px;
+    }
+    .stage .catalog {
+      padding: 3px;
+    }
+    .split {
+      grid-template-columns: 275px minmax(0, 1fr);
+    }
+    .inbox {
+      padding-inline: 16px;
+    }
+  }
+}
+@container fk (max-width:719px) {
+  #fk {
+    .app {
+      --head: 62px;
+      --dock: 78px;
+      --nav: 66px;
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      padding: 0 17px;
+    }
+    .top .actions {
+      gap: 7px;
+    }
+    .profile {
+      padding-left: 12px;
+    }
+    .brand {
+      font-size: 20px;
+      gap: 7px;
+    }
+    .brand i {
+      width: 31px;
+      height: 31px;
+    }
+    .top nav {
+      display: none;
+    }
+    .app > nav {
+      display: flex;
+      position: sticky;
+      bottom: 0;
+      height: var(--nav);
+      gap: 0;
+      border-top: 1px solid var(--line);
+      background: var(--surface);
+      z-index: 3;
+      padding: 0 6px;
+    }
+    nav button {
+      flex: 1;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+    }
+    nav button[aria-current='page']:after {
+      display: none;
+    }
+    nav .badge {
+      position: absolute;
+      top: 6px;
+      left: calc(50% + 8px);
+      font-size: 10px;
+      height: 17px;
+      min-width: 17px;
+      padding: 0 4px;
+    }
+    .home,
+    .people {
+      padding-bottom: 0;
+      min-height: calc(var(--min) - var(--head) - var(--nav));
+    }
+    .rooms,
+    .people {
+      padding-inline: 16px;
+      padding-top: 18px;
+    }
+    .rooms {
+      padding-bottom: 18px;
+    }
+    h1 {
+      font-size: 28px;
+    }
+    .headline {
+      align-items: start;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .headline .row {
+      width: 100%;
+      gap: 9px;
+    }
+    .headline .row button {
+      min-height: 44px;
+      font-size: 13px;
+      padding: 0 11px;
+      flex: 1;
+      gap: 6px;
+    }
+    .headline .row button:first-child {
+      flex: 1.3;
+    }
+    .filters {
+      margin: 14px 0;
+      flex-direction: column-reverse;
+      align-items: stretch;
+      gap: 6px;
+    }
+    .tabs {
+      gap: 18px;
+    }
+    .tabs button {
+      min-height: 41px;
+    }
+    .search,
+    .search input {
+      width: 100%;
+    }
+    .search input {
+      font-size: 16px;
+      padding-block: 9px;
+    }
+    .cards {
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    .room {
+      display: grid;
+      grid-template-columns: clamp(78px, 25cqw, 150px) 1fr;
+      grid-template-rows: auto 1fr;
+      min-height: 129px;
+    }
+    .art {
+      grid-row: span 2;
+    }
+    .art .cover {
+      height: 100%;
+    }
+    .art .art0 {
+      --x: 71%;
+    }
+    .art .art1 {
+      --x: 84%;
+    }
+    .art .fav {
+      inset: 4px 4px auto auto;
+      width: 36px;
+      height: 36px;
+    }
+    .art .fav:before {
+      content: '';
+      inset: -4px;
+      position: absolute;
+    }
+    .art .live {
+      top: auto;
+      bottom: 7px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: max-content;
+      white-space: nowrap;
+      font-size: 11px;
+      padding: 4px 6px;
+      gap: 4px;
+    }
+    .art .live svg {
+      width: 13px;
+    }
+    .roominfo {
+      padding: 12px 12px 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 5px;
+    }
+    .roominfo h2 {
+      font-size: 17px;
+      margin-bottom: 2px;
+    }
+    .roominfo .join {
+      font-size: 13px;
+      padding: 0 13px;
+      min-height: 44px;
+    }
+    .members {
+      gap: 9px;
+      padding: 10px 12px 14px;
+      font-size: 12px;
+    }
+    .members .av {
+      --sz: 25px !important;
+    }
+    .histories {
+      margin: 22px 0 12px;
+    }
+    .histories h2 {
+      font-size: 18px;
+    }
+    .recents {
+      padding-inline: 12px;
+    }
+    .recent {
+      padding: 12px 0;
+      gap: 6px;
+    }
+    .recent .cover {
+      width: 42px;
+      height: 44px;
+      margin-right: 5px;
+    }
+    .date,
+    .rejoin span {
+      display: none;
+    }
+    .recent .rejoin,
+    .recent .fav {
+      width: 40px;
+      height: 44px;
+      min-height: 0;
+      padding: 0;
+      background: none;
+      border: none;
+    }
+    .recent .rejoin svg {
+      width: 18px;
+      height: 18px;
+      color: var(--ink);
+    }
+    .recent .flextext small {
+      font-size: 11.5px;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .recent .flextext strong {
+      font-size: 14px;
+    }
+    .split {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      height: calc(var(--min) - var(--head) - var(--nav));
+    }
+    .split.opened .inbox,
+    .split:not(.opened) .talk,
+    .talk .person .plain span {
+      display: none;
+    }
+    .split .inbox {
+      border: 0;
+      padding: 20px;
+    }
+    .talk {
+      height: 100%;
+      padding: 10px 14px 12px;
+    }
+    .talk .back {
+      display: flex;
+    }
+    .talk .person {
+      gap: 8px;
+      padding: 4px 0 12px;
+    }
+    .talk .person .plain {
+      padding: 0;
+      width: 44px;
+    }
+    .talk .flextext small {
+      font-size: 12px;
+    }
+    .composer input,
+    .box input,
+    .box select {
+      font-size: 16px;
+    }
+    .in-call .split {
+      height: calc(var(--min) - var(--head) - var(--nav) - 79px);
+    }
+    .in-call .home,
+    .in-call .people {
+      min-height: calc(var(--min) - var(--head) - var(--nav) - 79px);
+    }
+    .mini {
+      bottom: calc(var(--nav) + 8px);
+      margin-bottom: 10px;
+      gap: 4px;
+      padding: 7px;
+    }
+    .mini .return {
+      padding: 0 5px;
+      gap: 4px;
+      font-size: 12px;
+    }
+    .mini .exit span,
+    .dock .games span,
+    .dock .exit span {
+      display: none;
+    }
+    .mini button.exit:not(.return),
+    .dock .exit {
+      margin-left: 3px;
+      padding: 0 10px;
+      flex: none;
+    }
+    .calltop {
+      padding: 0 9px;
+      gap: 4px;
+    }
+    .calltop .flextext h2 {
+      font-size: 15px;
+    }
+    .calltop small {
+      font-size: 11px;
+    }
+    .calltop .tools {
+      gap: 0;
+      padding-left: 4px;
+      border: none;
+    }
+    .calltop button.icon {
+      width: 40px;
+      height: 44px;
+    }
+    .workspace {
+      padding: 12px 12px 0;
+    }
+    .panelopen .stage {
+      display: none;
+    }
+    .panel {
+      width: 100%;
+      padding: 12px 14px;
+    }
+    .dock {
+      gap: 6px;
+      padding: 8px;
+    }
+    .dock .games {
+      padding: 0;
+      width: 44px;
+    }
+    .gallery {
+      grid-template-columns: 1fr 1fr;
+    }
+    .gallery .tilelabel {
+      bottom: 7px;
+      left: 6px;
+      font-size: 12px;
+      padding: 5px 7px;
+    }
+    .talking {
+      right: 6px;
+      top: 6px;
+    }
+    .catalog h2 {
+      font-size: 21px;
+    }
+    .catalog {
+      gap: 14px;
+    }
+    .game {
+      min-height: 78px;
+      padding: 10px 14px;
+    }
+    .gamebadge {
+      height: 45px;
+      width: 45px;
+    }
+    .box,
+    .access {
+      padding: 22px;
+    }
+    .preview {
+      margin: -22px -22px 0;
+    }
+    .box button,
+    .box .plain,
+    .box .on {
+      min-height: 44px;
+    }
+    .box .close {
+      min-height: 40px;
+    }
+    .box h2 {
+      font-size: 21px;
+    }
+    .box .checks button {
+      font-size: 12px;
+      padding: 0 5px;
+      gap: 5px;
+    }
+    .access .tabs {
+      gap: 12px;
+      justify-content: space-between;
+    }
+    .access .tabs button {
+      font-size: 13px;
+    }
+    .access h1 {
+      font-size: 23px;
+    }
+  }
+}
+@container fk (max-width:480px) {
+  #fk {
+    .roominfo .join svg,
+    .dock .config {
+      display: none;
+    }
+    .roominfo .join {
+      padding: 0 11px;
+    }
+    .code {
+      font-size: 11px;
+    }
+    .talk .person .av {
+      --sz: 34px !important;
+    }
+    .calltop .icon[data-do='invite'] {
+      display: none;
+    }
+    .dock .icon {
+      width: 44px;
+    }
+    .notice {
+      font-size: 13px;
+      gap: 5px;
+      padding: 8px;
+    }
+    .notice button,
+    .gamefilters button {
+      font-size: 12px;
+      padding-inline: 9px;
+    }
+    .gamefilters {
+      gap: 6px;
+    }
+    .gamefilters select {
+      font-size: 13px;
+    }
+    .notice svg {
+      display: none;
+    }
+  }
+}
+@container fk (max-width:370px) {
+  #fk {
+    .rooms,
+    .people {
+      padding-inline: 12px;
+    }
+    .headline .row button {
+      padding-inline: 7px;
+      font-size: 12px;
+    }
+    .room {
+      grid-template-columns: 74px 1fr;
+      min-height: 116px;
+    }
+    .roominfo {
+      padding: 11px 8px 0;
+    }
+    .roominfo h2 {
+      font-size: 15px;
+      letter-spacing: -0.04em;
+    }
+    .roominfo .join {
+      padding: 0 8px;
+    }
+    .members {
+      padding: 9px 8px;
+      font-size: 11px;
+    }
+    .recent .cover,
+    .calltop small svg {
+      display: none;
+    }
+    .calltop {
+      gap: 1px;
+      padding-inline: 5px;
+    }
+    .dock {
+      gap: 4px;
+    }
+    .box,
+    .access {
+      padding: 16px;
+    }
+    .preview {
+      margin: -16px -16px 0;
+    }
+    .access .tabs button {
+      font-size: 12px;
+    }
+    .gamefilters select {
+      width: 117px;
+    }
+    .panel {
+      padding: 9px;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #fk button {
+    transition: none;
+  }
+}
+@container fk (max-width:400px) {
+  #fk .people .person {
+    gap: 6px;
+  }
+  #fk .people .who {
+    gap: 9px;
+  }
+}

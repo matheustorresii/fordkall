@@ -254,3 +254,56 @@ test('the room controller advances after the drawing artist opts out, even as a 
   assert.equal(e.state.phase, 'choosing')
   assert.ok(e.state.players.some((p) => p.identity === e.state.actor))
 })
+
+test('Gartic mantém a lista personalizada fora do estado público, inclusive no próximo turno', () => {
+  const settings = { ...defaultGarticSettings, customWords: 'Capivara secreta' }
+  let game = createGartic('p0', players, settings)
+  for (const actor of ['p0', 'p1']) {
+    assert.deepEqual(game.secrets[actor].choices, ['Capivara secreta'])
+    assert.equal(game.state.wordShape, '')
+    assert.equal(JSON.stringify(game.state).includes(settings.customWords), false)
+    game = moveGartic(game, actor, { type: 'choose', word: settings.customWords })
+    assert.equal(JSON.stringify(game.state).includes(settings.customWords), false)
+    game = moveGartic(game, actor, { type: 'finish-drawing' })
+    assert.equal(game.state.reveal, settings.customWords)
+    game = moveGartic(game, actor, { type: 'next' })
+  }
+})
+
+test('quem sai deixa de receber a palavra do Impostor ou as escolhas do Gartic', () => {
+  const impostor = createImpostor('p0', players, defaultImpostorSettings)
+  const removed = players.find((p) => p.identity !== impostor.impostor).identity
+  const next = syncImpostor(impostor, players.filter((p) => p.identity !== removed))
+  assert.equal(next.state.phase, 'talk')
+  assert.equal(next.secrets[removed].word, '')
+  assert.ok(impostor.secrets[removed].word)
+  const gartic = createGartic('p0', players, defaultGarticSettings)
+  assert.deepEqual(syncGartic(gartic, players.slice(1)).secrets.p0, { word: '', choices: [] })
+})
+
+test('saída de quem desenhou por último não reabre o placar final do Gartic', () => {
+  let game = createGartic('p0', players, { ...defaultGarticSettings, rounds: 1 })
+  for (const { identity } of players) {
+    game = moveGartic(game, identity, { type: 'choose', word: game.choices[0] })
+    game = moveGartic(game, identity, { type: 'finish-drawing' })
+    game = moveGartic(game, identity, { type: 'next' })
+  }
+  const after = syncGartic(game, players.slice(0, -1))
+  assert.equal(after.state.phase, 'finished')
+  assert.equal(after.state.deadline, 0)
+  assert.deepEqual(after.state.players, game.state.players)
+})
+
+test('Gartic e Impostor aceitam até doze pessoas e respeitam os mínimos de cada modo', () => {
+  const group = Array.from({ length: 13 }, (_, i) => ({ identity: `p${i}`, name: `Pessoa ${i}` }))
+  for (const [create, settings, min] of [
+    [createImpostor, defaultImpostorSettings, 3],
+    [createGartic, defaultGarticSettings, 2],
+    [createGartic, { ...defaultGarticSettings, mode: 'telephone' }, 3],
+  ]) {
+    assert.throws(() => create('p0', group.slice(0, min - 1), settings))
+    assert.throws(() => create('p0', group, settings))
+    for (const size of [min, 12])
+      assert.equal(create('p0', group.slice(0, size), settings).state.players.length, size)
+  }
+})

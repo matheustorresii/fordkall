@@ -84,6 +84,7 @@ export type MusicCommand =
   | { type: 'next' | 'previous'; playbackId: string }
   | { type: 'seek'; playbackId: string; position: number }
   | { type: 'play-item'; itemId: string; trackIndex: number }
+  | { type: 'queue-next'; itemId: string; playbackId: string }
   | { type: 'remove'; itemId: string }
   | { type: 'clear' }
   | { type: 'repeat'; repeat: RoomMusicState['repeat'] }
@@ -296,7 +297,9 @@ export const reduceMusicCommand = (
         resolutionError: '',
       }
       const next = { ...state, queue: [...state.queue, item] }
-      return state.currentIndex < 0 ? begin(next, 0, 0, true, now, item.startSeconds) : next
+      if (state.currentIndex < 0 || state.status === 'ended')
+        return begin(next, next.queue.length - 1, 0, true, now, item.startSeconds)
+      return next
     }
     case 'set-playing': {
       if (!currentMusicItem(state)) throw new Error('Adicione uma música à fila primeiro.')
@@ -347,6 +350,16 @@ export const reduceMusicCommand = (
     case 'play-item': {
       const index = state.queue.findIndex((item) => item.id === command.itemId)
       return index < 0 ? state : begin(state, index, command.trackIndex, true, now)
+    }
+    case 'queue-next': {
+      const index = state.queue.findIndex((item) => item.id === command.itemId)
+      if (index < 0 || index === state.currentIndex || index === state.currentIndex + 1) return state
+      // Reorder whole links. A playlist stays intact, including the current track and playhead.
+      const queue = state.queue.slice()
+      const [item] = queue.splice(index, 1)
+      const currentIndex = state.currentIndex - (index < state.currentIndex ? 1 : 0)
+      queue.splice(currentIndex + 1, 0, item!)
+      return { ...state, queue, currentIndex }
     }
     case 'remove': {
       const index = state.queue.findIndex((item) => item.id === command.itemId)
@@ -429,6 +442,7 @@ export const readMusicCommand = (value: unknown): MusicCommand | null => {
   if (raw.type === 'play-item' && itemId && integer(raw.trackIndex, MAX_ROOM_MUSIC_TRACKS))
     return { type: 'play-item', itemId, trackIndex: raw.trackIndex }
   if (!playbackId) return null
+  if (raw.type === 'queue-next' && itemId) return { type: 'queue-next', itemId, playbackId }
   if (raw.type === 'set-playing' && typeof raw.playing === 'boolean')
     return { type: 'set-playing', playbackId, playing: raw.playing }
   if (raw.type === 'next' || raw.type === 'previous' || raw.type === 'retry') return { type: raw.type, playbackId }

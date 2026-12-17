@@ -1,0 +1,276 @@
+#kall-turmas .theme-switch {
+  color: var(--ink);
+}
+#kall-turmas :is(.headbuttons, .game-tools) .theme-switch {
+  display: none;
+}
+@container turmas (max-width:719px) {
+  #kall-turmas .headbuttons .theme-switch {
+    display: flex;
+  }
+}
+@container turmas (max-width:719px) {
+  #kall-turmas .game-tools .theme-switch {
+    display: flex;
+  }
+}
+@container turmas (min-width:720px) and (max-width:1100px) {
+  #kall-turmas .foot {
+    padding-inline: 0;
+    gap: 4px;
+  }
+  #kall-turmas .foot .icon {
+    width: 34px;
+  }
+}
+@container turmas (min-width:371px) and (max-width:427px) {
+  #kall-turmas .match-title strong {
+    font-size: 13px;
+  }
+  #kall-turmas .match-title small {
+    font-size: 10px;
+  }
+}
+@container turmas (max-width:355px) {
+  #kall-turmas .headbuttons .theme-switch {
+    display: none;
+  }
+}
+@media (max-height: 850px) and (min-width: 926px) {
+  #kall-turmas .hero {
+    min-height: clamp(169px, 22vh, 190px);
+    padding-block: 14px;
+    gap: 10px;
+  }
+  #kall-turmas .today {
+    margin-block: 15px;
+  }
+  #kall-turmas .message {
+    margin-bottom: 13px;
+  }
+  #kall-turmas .chat {
+    padding-block: 18px 5px;
+  }
+  #kall-turmas .compose {
+    padding-block: 5px 14px;
+  }
+}
+.exhibition .theme-switch {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid #d4cfc6;
+  cursor: pointer;
+}
+.exhibition .theme-switch:hover {
+  background: #ece9e0;
+}
+:root[data-theme='dark'] {
+  body {
+    background: #101014;
+  }
+  #kall-turmas {
+    --side: #131318;
+    --paper: #1b1b22;
+    --tint: #2a2a34;
+    --line: #373740;
+    --ink: #f8f5f0;
+    --dim: #b4b3c1;
+    --main: #fff4e8;
+    --over: #211b1c;
+    --active: #302f3a;
+    --highlight: #ff976f;
+    --pop: #ff7748;
+    .entry .primary {
+      background: var(--pop);
+      color: #241714;
+    }
+    .entry .primary:hover {
+      background: #ff986b;
+    }
+    .hero,
+    .headline .sinal,
+    .preamb {
+      color: #fff8ed;
+    }
+    .preamb {
+      background: #0c0a18ba;
+      padding-inline: 8px;
+    }
+    .preamb[aria-pressed='true'] {
+      background: #cff3d8;
+      color: #152d23;
+    }
+    .hero .shrink,
+    .hero .change-art {
+      background: #15141fd9;
+      color: #fff4e5;
+    }
+    .hero .shrink:hover,
+    .hero .change-art:hover {
+      background: #323141;
+    }
+    .folded {
+      background: #392e3d;
+      color: #ffb58d;
+    }
+    .speaker {
+      color: var(--ink);
+    }
+    .speaker .portrait {
+      box-shadow: 0 0 0 3px #ffffff30;
+    }
+    .speaker:hover {
+      box-shadow: inset 0 0 0 2px #ffaf7f;
+    }
+    .p0,
+    .p5 {
+      background: #533524;
+    }
+    .p1,
+    .p6 {
+      background: #3d3054;
+    }
+    .p2,
+    .p4 {
+      background: #203f52;
+    }
+    .p7,
+    .p3 {
+      background: #522e39;
+    }
+    .transport {
+      background: #101014;
+      border-top: 1px solid var(--line);
+    }
+    .device .icon:not(.end, .activated) {
+      background: #30303c;
+    }
+    .device .icon:not(.end, .activated):hover {
+      background: #474652;
+      color: #fff;
+    }
+    dialog {
+      border: 1px solid var(--line);
+    }
+    dialog::backdrop {
+      background: #05050baf;
+      backdrop-filter: blur(4px);
+    }
+    .activity.song {
+      background: #242338;
+      border-color: #403b55;
+    }
+    .invitation,
+    .catalog > .current-game {
+      background: #173530;
+      border-color: #2c5047;
+      color: #e1f7ed;
+    }
+    .invitation :is(small, .slot) {
+      color: #abcfc0;
+    }
+    .invitation .soft {
+      color: #e1f7ed;
+    }
+    .invitation .primary {
+      background: #a6e9c8;
+      color: #162f27;
+    }
+    .invitation .primary:hover {
+      background: #c7ffe2;
+    }
+    .cam-tool,
+    .game-tools .playing-now {
+      background: #21463e;
+      color: #b6f4d7;
+    }
+    .cam-tool b {
+      background: #16312d;
+    }
+    .cam-tool:hover {
+      background: #2b564b;
+    }
+    .end-btn {
+      color: #ffafa0;
+      background: #452829;
+    }
+    .end-btn:hover {
+      background: #643433;
+    }
+    .prep {
+      background:
+        radial-gradient(#9584b830 1px, transparent 1px) center/18px 18px,
+        #141419;
+      color: var(--ink);
+    }
+    .prep.score {
+      background-color: #291d37;
+    }
+    .prep-box {
+      background: #24242e;
+      border-color: #484252;
+      box-shadow: 0 6px 0 #0f0f15;
+    }
+    .prep-box .overline {
+      color: var(--highlight);
+    }
+    .prep.score .overline {
+      color: #dab5f8;
+    }
+    .prep-box small {
+      color: var(--dim);
+    }
+    .prep-box .soft {
+      background: #363641;
+      color: var(--ink);
+    }
+    .prep-box .soft:hover,
+    .seat-add:hover i {
+      background: #484854;
+    }
+    .pre-actions .primary {
+      background: var(--pop);
+    }
+    .pre-actions .primary:hover {
+      background: #ff966a;
+    }
+  }
+  .exhibition {
+    background: #17171c;
+    color: #fff6ef;
+    p {
+      color: #bfbbc7;
+    }
+    nav a,
+    .theme-switch {
+      background: #272630;
+      border-color: #3c3a47;
+    }
+    nav a:last-child {
+      color: #241810;
+      background: #ff8255;
+      border-color: #ff8255;
+    }
+    nav a:hover,
+    .theme-switch:hover {
+      background: #ffab7f;
+      color: #211817;
+    }
+    section a span:after {
+      color: #b6b0c3;
+    }
+    section a:hover span,
+    section a:hover span:after {
+      color: #ff976f;
+    }
+    section img {
+      outline: 1px solid #ffffff16;
+      box-shadow: 0 8px 20px -10px #080811;
+    }
+  }
+}

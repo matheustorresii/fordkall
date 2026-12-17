@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#19191f" />
+    <link rel="icon" type="image/svg+xml" href="simbolo.svg" />
+    <script src="tema.js"></script>
+    <title>Ford Kall · As dez mesas</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f6f3ee;
+        color: #211f1c;
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+        letter-spacing: -0.02em;
+      }
+      main {
+        max-width: 1440px;
+        margin: auto;
+        padding: clamp(16px, 4vw, 56px);
+      }
+      header,
+      nav,
+      section a span,
+      header a {
+        display: flex;
+        align-items: center;
+      }
+      header {
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      nav {
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      nav a {
+        padding: 11px 15px;
+        border: 1px solid #d4cfc6;
+        border-radius: 13px;
+        gap: 8px;
+        background: #fffefa;
+        font-size: 14px;
+        font-weight: 670;
+      }
+      nav a:last-child {
+        background: #211f1c;
+        color: #fffefa;
+        border-color: #211f1c;
+      }
+      nav a:hover {
+        background: #ff713e;
+        color: #211f1c;
+      }
+      h1 {
+        margin: 36px 0 6px;
+        font-size: clamp(32px, 4vw, 56px);
+        line-height: 1.1;
+        letter-spacing: -0.055em;
+        font-weight: 820;
+      }
+      p {
+        margin: 0 0 28px;
+        color: #645f57;
+        max-width: 700px;
+        text-wrap: pretty;
+      }
+      section {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 32px clamp(14px, 1.6vw, 23px);
+      }
+      section a {
+        border-radius: 20px;
+        transition: transform 0.16s ease;
+      }
+      section a:hover {
+        transform: translateY(-4px);
+      }
+      section a span {
+        justify-content: space-between;
+        font-size: clamp(15px, 1.4vw, 19px);
+        font-weight: 735;
+        letter-spacing: -0.038em;
+        margin: 12px 0 0;
+      }
+      section a span::after {
+        content: '↗';
+        color: #8e847c;
+        font-weight: 450;
+      }
+      section a:hover span,
+      section a:hover span::after {
+        color: #b7380d;
+      }
+      section img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 390/825;
+        border-radius: 8% / 4%;
+        box-shadow:
+          0 1px 2px #352e262b,
+          0 8px 21px -12px #483b2761;
+      }
+      section a:focus-visible {
+        outline: 3px solid #be440a;
+        outline-offset: 6px;
+      }
+      @media (max-width: 980px) {
+        section {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 655px) {
+        section {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          row-gap: 22px;
+        }
+        h1 {
+          margin-top: 24px;
+        }
+        nav a {
+          padding: 10px;
+          font-size: 13px;
+        }
+        p {
+          font-size: 15px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        section a {
+          transition: none;
+        }
+      }
+    </style>
+    <link rel="stylesheet" href="tema.css" />
+  </head>
+  <body class="exhibition">
+    <main>
+      <header>
+        <a href="index.html"><img class="wordmark" src="fordkall.svg" width="175" alt="Ford Kall" /></a>
+        <nav>
+          <button type="button" class="theme-switch" aria-label="Mudar tema"></button
+          ><a href="index.html">Ver a turma</a><a href="index.html#musica">♫ Ouvir junto</a>
+        </nav>
+      </header>
+      <h1>Dez jogos na mesa</h1>
+      <p>Escolha um jogo e toque num rosto para ampliar a câmera simulada.</p>
+      <section aria-label="Abrir rodadas">
+        <a href="index.html#truco"
+          ><img data-preview="truco" data-day="mesa.webp" alt="" width="390" height="825" /><span
+            >Truco Mineiro</span
+          ></a
+        >
+        <a href="index.html#exploding"
+          ><img
+            data-preview="exploding"
+            data-day="previas/exploding.webp"
+            alt=""
+            width="390"
+            height="825"
+          /><span>Exploding Kiwi</span></a
+        >
+        <a href="index.html#odin"
+          ><img data-preview="odin" data-day="previas/odin.webp" alt="" width="390" height="825" /><span
+            >ODIN</span
+          ></a
+        >
+        <a href="index.html#coup"
+          ><img data-preview="coup" data-day="previas/coup.webp" alt="" width="390" height="825" /><span
+            >Coup</span
+          ></a
+        >
+        <a href="index.html#gartic"
+          ><img
+            data-preview="gartic"
+            data-day="previas/gartic.webp"
+            alt=""
+            width="390"
+            height="825"
+          /><span>Gartic Kiwi</span></a
+        >
+        <a href="index.html#impostor"
+          ><img
+            data-preview="impostor"
+            data-day="previas/impostor.webp"
+            alt=""
+            width="390"
+            height="825"
+          /><span>Impostor</span></a
+        >
+        <a href="index.html#poker"
+          ><img
+            data-preview="poker"
+            data-day="previas/poker.webp"
+            alt=""
+            width="390"
+            height="825"
+          /><span>Poker</span></a
+        >
+        <a href="index.html#ito"
+          ><img data-preview="ito" data-day="previas/ito.webp" alt="" width="390" height="825" /><span
+            >ITO</span
+          ></a
+        >
+        <a href="index.html#mind"
+          ><img data-preview="mind" data-day="previas/mind.webp" alt="" width="390" height="825" /><span
+            >The Mind</span
+          ></a
+        >
+        <a href="index.html#codenames"
+          ><img
+            data-preview="codenames"
+            data-day="previas/codenames.webp"
+            alt=""
+            width="390"
+            height="825"
+          /><span>Codenames</span></a
+        >
+      </section>
+    </main>
+  </body>
+</html>

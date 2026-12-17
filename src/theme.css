@@ -1,0 +1,321 @@
+:root[data-theme] {
+  --text-primary: #faf6f1;
+  --text-secondary: #dedbe6;
+  --text-muted: #b8b5c2;
+  --text-subtle: #a39faf;
+  --surface-canvas: #1b1b22;
+  --surface-1: #22222b;
+  --surface-2: #2b2b35;
+  --surface-3: #353540;
+  --surface-hover: #42414d;
+  --surface-active: #302f3a;
+  --side: #141419;
+  --border-subtle: #30303a;
+  --border-default: #3b3944;
+  --border-strong: #575360;
+  --accent: #ff875b;
+  --accent-strong: #ffad88;
+  --accent-soft: #49312a;
+  --accent-border: #984929;
+  --accent-border-strong: #c26743;
+  --orange: #ff7748;
+  --focus-ring: 0 0 0 3px #ef784d55;
+  --status-online: #7be0b1;
+  --primary-bg: #fff4e8;
+  --primary-fg: #21191b;
+  --surface-dim: #16161c;
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --cover-sofa: url('/turmas/sofa-noite.webp');
+  --cover-sound: url('/turmas/som-noite.webp');
+  --cover-movie: url('/turmas/filme-noite.webp');
+}
+:root[data-theme='light'] {
+  --text-primary: #211e1f;
+  --text-secondary: #444048;
+  --text-muted: #67636b;
+  --text-subtle: #76707a;
+  --surface-canvas: #fffefa;
+  --surface-1: #fffefa;
+  --surface-2: #f2efe8;
+  --surface-3: #ede9e1;
+  --surface-hover: #e8e4db;
+  --surface-active: #fff;
+  --side: #f6f4ef;
+  --border-subtle: #ede9e2;
+  --border-default: #dedbd4;
+  --border-strong: #aba49c;
+  --accent: #be4117;
+  --accent-strong: #992f09;
+  --accent-soft: #ffebe0;
+  --accent-border: #f8b18f;
+  --accent-border-strong: #fb8c5d;
+  --orange: #ff6633;
+  --status-online: #138957;
+  --primary-bg: #201c1b;
+  --primary-fg: #fff;
+  --surface-dim: #f6f4ef;
+  --danger: #be3434;
+  --danger-text: #9f312a;
+  --danger-soft: #ffe8e1;
+  --danger-border: #f4aca2;
+  --warning: #90580b;
+  --info: #295c9b;
+  --shadow-floating: 0 15px 50px #231b1621;
+  --shadow-panel: 0 12px 30px #231b1610;
+  --cover-sofa: url('/turmas/sofa.webp');
+  --cover-sound: url('/turmas/som.webp');
+  --cover-movie: url('/turmas/filme.webp');
+}
+body {
+  color: var(--text-primary);
+  background: var(--surface-canvas);
+}
+.ford-wordmark {
+  display: block;
+  width: min(185px, calc(100% - 48px));
+  height: auto;
+}
+:root[data-theme] .brand__mark {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  object-fit: contain;
+  transform: none;
+}
+:root[data-theme] .theme-button {
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  padding: 0;
+  color: var(--text-primary);
+  background: transparent;
+  cursor: pointer;
+}
+:root[data-theme] .theme-button:hover {
+  background: var(--surface-hover);
+}
+.theme-button svg,
+.animal-picker svg {
+  width: 19px;
+  height: 19px;
+}
+:root[data-theme] .theme-preference {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.theme-preference select {
+  color: var(--text-primary);
+  background: var(--surface-2);
+  border: 1px solid var(--border-default);
+  padding: 9px 12px;
+  border-radius: 12px;
+}
+.animal-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0;
+}
+.animal-picker div {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+.animal-picker button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  border: 0;
+  border-radius: 12px;
+  padding: 7px 10px;
+  background: var(--surface-2);
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.animal-picker div button {
+  padding: 0;
+  border-radius: 50%;
+}
+.animal-picker div button:is(:hover, [aria-pressed='true']) {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+.animal-picker img {
+  width: 100%;
+  border-radius: 50%;
+}
+[data-theme]
+  .profile-modal__body
+  :is(
+    .profile-editor-v2__section,
+    .profile-editor-v2__fields input,
+    .profile-editor-v2__fields textarea,
+    .profile-studio-tabs
+  ) {
+  background: var(--surface-2);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+[data-theme] .profile-modal__body .profile-editor-v2__fields :is(input, textarea) {
+  background: var(--surface-1);
+}
+[data-theme] .profile-modal__body .profile-editor-v2__identity {
+  color: #fff;
+}
+[data-theme] .profile-modal > footer button:last-child,
+[data-theme] .profile-studio-tabs [aria-pressed='true'],
+[data-theme] .ui-button--primary {
+  background: var(--orange);
+  color: #211713;
+  border-color: transparent;
+}
+[data-theme] .auth-shell.auth-shell--minimal {
+  background: var(--side);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: auto;
+}
+[data-theme] .auth-shell .lobby-grid {
+  display: none;
+}
+[data-theme] .auth-shell .access-panel {
+  width: min(430px, 100%);
+  margin: auto;
+  display: flex;
+  gap: 20px;
+  flex-direction: column;
+  align-items: stretch;
+}
+[data-theme] .access-panel__brand {
+  justify-content: space-between;
+  display: flex;
+  align-items: center;
+}
+[data-theme] .access-panel .access-card {
+  padding: 28px;
+  border-radius: 24px;
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  background: var(--surface-canvas);
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+}
+[data-theme] .access-panel .access-card:before {
+  content: '';
+  display: block;
+  position: relative;
+  inset: auto;
+  height: auto;
+  aspect-ratio: 2.12;
+  background: var(--cover-sofa) right bottom/auto 100% no-repeat;
+  margin: -28px -28px 24px;
+  opacity: 1;
+}
+[data-theme] .access-card__heading h1 {
+  font: 750 26px/1.16 var(--font-sans);
+  text-transform: none;
+  letter-spacing: -0.045em;
+  color: var(--text-primary);
+}
+[data-theme] .access-panel :is(.access-field span, .access-card__heading p, .access-link) {
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+}
+[data-theme] .access-field input {
+  background: var(--surface-2);
+  color: var(--text-primary);
+  border-color: var(--border-default);
+  box-shadow: none;
+}
+[data-theme] .access-panel .access-primary {
+  border: 0;
+  border-radius: 13px;
+  box-shadow: none;
+  color: #241817;
+  background: var(--orange);
+  font: 700 15px var(--font-sans);
+}
+[data-theme] .call-shell {
+  background: var(--surface-canvas);
+}
+[data-theme] .call-shell:not(.call-shell--games-open) .call-header {
+  background: linear-gradient(var(--surface-canvas), transparent);
+}
+[data-theme] .call-shell .call-home-button h1 {
+  font: 850 italic 19px var(--font-sans);
+  color: var(--text-primary);
+  text-transform: lowercase;
+  letter-spacing: -0.055em;
+}
+[data-theme] .call-shell .room-plate strong {
+  font: 700 15px var(--font-sans);
+  max-width: clamp(90px, 22vw, 360px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+[data-theme]
+  .call-shell
+  :is(
+    .participants-panel,
+    .call-dock,
+    .chat-panel,
+    .call-header__actions .participants-toggle:not(.is-active),
+    .room-plate,
+    .connection-pill
+  ),
+[data-theme] .call-shell--games-open :is(.call-header__actions, .call-home-button) {
+  background: var(--surface-1);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+[data-theme] .call-shell .participants-toggle.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+[data-theme] .call-shell .gallery-person__meta {
+  color: #fff;
+  background: #19191fd9;
+}
+[data-theme] .call-shell .gallery-person--speaking {
+  border-color: var(--status-online);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--status-online) 30%, transparent);
+}
+[data-theme] .call-shell .participant-gallery:not(.participant-gallery--compact) {
+  background: var(--surface-canvas);
+}
+[data-theme] .app-loading {
+  color: var(--text-primary);
+  background: var(--surface-canvas);
+}
+@media (max-width: 850px) {
+  [data-theme] .call-shell .theme-button {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  [data-theme] .auth-shell.auth-shell--minimal {
+    padding: 18px;
+  }
+  [data-theme] .access-panel .access-card {
+    padding: 22px;
+  }
+  .animal-picker div {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}

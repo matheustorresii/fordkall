@@ -34,6 +34,7 @@ export const ParticipantGallery = ({
   <section
     aria-label="Pessoas na call"
     className={`participant-gallery ${compact ? 'participant-gallery--compact' : `participant-gallery--${layoutMode}`} ${focusedId ? 'participant-gallery--focused' : ''}`}
+    data-many={participants.length + Children.count(children) > 6 || undefined}
     data-count={Math.min(participants.length + Children.count(children), 6)}
   >
     <div className="participant-gallery__grid">

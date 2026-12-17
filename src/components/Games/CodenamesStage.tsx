@@ -1,3 +1,4 @@
+import { useGameAccess } from './GameParticipationContext'
 import { useEffect, useState, type CSSProperties } from 'react'
 import type { ParticipantMedia } from '../../types'
 import type { useRoomCodenames } from '../../hooks/useRoomCodenames'
@@ -13,6 +14,7 @@ import {
   readCodenamesSettings,
 } from '../../games/codenames'
 import type { CodenamesClueMode, CodenamesKind, CodenamesPlayer, CodenamesSettings, CodenamesTeam } from '../../games/codenames'
+import { GameAvatar } from './GameCamera'
 import { GameError, GameHud, GameModal } from './GameTable'
 import { Icon } from '../ui/Icon'
 import './CodenamesStage.css'
@@ -42,14 +44,10 @@ const AgentAvatar = ({
   player: CodenamesPlayer
   participants: ParticipantMedia[]
 }) => {
-  const photo = participants.find((p) => p.id === player.identity)?.avatarDataUrl
+  const person = participants.find((p) => p.id === player.identity)
   return (
     <span className={`cn-avatar ${!player.connected ? 'is-away' : ''}`}>
-      {photo ? (
-        <img alt="" src={photo} />
-      ) : (
-        <span>{player.name.trim().slice(0, 1).toLocaleUpperCase('pt-BR')}</span>
-      )}
+      <GameAvatar person={person} name={player.name} />
       {player.role === 'spymaster' && <b title="Mestre">M</b>}
     </span>
   )
@@ -59,7 +57,8 @@ export const CodenamesStage = ({ game, participants, onExit, onOpenGameHub }: Pr
   const { state } = game,
     lobby = state.phase === 'lobby',
     finished = state.phase === 'finished'
-  const identity = participants.find((p) => p.isLocal)?.id ?? ''
+  const { participating, canManage, canStart } = useGameAccess()
+  const identity = participating ? participants.find((p) => p.isLocal)?.id ?? '' : ''
   const motionRef = useGameMotion(`${state.phase}:${state.board.length}`, state.gameId)
   const local = state.players.find((p) => p.identity === identity)
   const [modal, setModal] = useState<'rules' | 'settings' | 'history' | 'teams' | 'reset' | null>(null)
@@ -158,7 +157,7 @@ export const CodenamesStage = ({ game, participants, onExit, onOpenGameHub }: Pr
           <div className="cn-team__join">
             <button
               className={local?.team === team && !isMaster ? 'is-selected' : ''}
-              disabled={local?.team === team && !isMaster}
+              disabled={!local || (local.team === team && !isMaster)}
               onClick={() => game.move({ type: 'seat', team, role: 'operative' })}
               type="button"
             >
@@ -166,7 +165,7 @@ export const CodenamesStage = ({ game, participants, onExit, onOpenGameHub }: Pr
             </button>
             <button
               className={local?.team === team && isMaster ? 'is-selected' : ''}
-              disabled={Boolean(master)}
+              disabled={!local || Boolean(master)}
               onClick={() => game.move({ type: 'seat', team, role: 'spymaster' })}
               type="button"
             >
@@ -190,6 +189,7 @@ export const CodenamesStage = ({ game, participants, onExit, onOpenGameHub }: Pr
         subtitle={lobby ? '4–12 jogadores · PT-BR' : `Rodada ${state.turn}`}
         onExit={onExit}
         onOpenGameHub={onOpenGameHub}
+        onEnd={state.gameId && canManage ? () => setModal('reset') : undefined}
       >
         <button
           className="game-icon-button"
@@ -253,7 +253,7 @@ export const CodenamesStage = ({ game, participants, onExit, onOpenGameHub }: Pr
           <footer className="cn-lobby__actions">
             <div>
               <strong>Um mestre e pelo menos um agente por equipe.</strong>
-              <span>{startError || `Equipes prontas · pistas ${savedSettings.clueMode === 'single' ? 'de uma palavra' : 'com várias palavras'}.`}</span>
+              <span>{!canManage ? 'Aguardando quem organiza a mesa.' : startError || `Equipes prontas · pistas ${savedSettings.clueMode === 'single' ? 'de uma palavra' : 'com várias palavras'}.`}</span>
             </div>
             <div>
               <button
@@ -270,7 +270,7 @@ export const CodenamesStage = ({ game, participants, onExit, onOpenGameHub }: Pr
               </button>
               <button
                 className="cn-button"
-                disabled={state.players.length < 4 || state.players.length > 12}
+                disabled={!local || state.players.length < 4 || state.players.length > 12}
                 onClick={() => game.move({ type: 'shuffle' })}
                 type="button"
               >
@@ -278,7 +278,7 @@ export const CodenamesStage = ({ game, participants, onExit, onOpenGameHub }: Pr
               </button>
               <button
                 className="cn-button cn-button--primary"
-                disabled={Boolean(startError)}
+                disabled={!canStart || Boolean(startError)}
                 onClick={() => game.start(savedSettings)}
                 type="button"
               >
@@ -326,14 +326,6 @@ export const CodenamesStage = ({ game, participants, onExit, onOpenGameHub }: Pr
                     aria-label="Pistas e jogadas"
                   >
                     <Icon name="chat" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setModal('reset')}
-                    title="Opções da partida"
-                    aria-label="Opções da partida"
-                  >
-                    <Icon name="menu" />
                   </button>
                 </div>
               </div>
@@ -416,11 +408,12 @@ export const CodenamesStage = ({ game, participants, onExit, onOpenGameHub }: Pr
                 <button
                   className="cn-button cn-button--primary"
                   type="button"
+                  disabled={!canStart || Boolean(startError)}
                   onClick={() => game.start(savedSettings)}
                 >
                   Jogar de novo
                 </button>
-                <button className="cn-button" type="button" onClick={() => game.reset()}>
+                <button className="cn-button" type="button" disabled={!canManage} onClick={() => game.reset()}>
                   Trocar equipes
                 </button>
               </div>

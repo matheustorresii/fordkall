@@ -1,5 +1,6 @@
 export const connectionFailureMessage = (code: string): string | null =>
   ({
+    GROUP_MEMBERSHIP_REQUIRED: 'Peça a quem criou a turma para adicionar você. O link funciona só para os membros.',
     LIVEKIT_POOL_UNAVAILABLE:
       'Nenhum servidor de chamadas está disponível no momento. Os projetos podem estar sem cota ou temporariamente indisponíveis. Tente novamente mais tarde.',
     LIVEKIT_ROOM_UNAVAILABLE:

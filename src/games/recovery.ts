@@ -131,7 +131,10 @@ export class GameRecoveryCoordinator {
   }
   authority(topic: string, fallback: string) {
     const record = this.records.get(topic)
-    return record ? record.owner : fallback
+    // A rejected first save leaves an empty reservation. After its lease
+    // expires elect a connected controller, even if the first one left.
+    if (!record || (!record.state && Date.parse(record.leaseUntil) <= this.serverNow())) return fallback
+    return record.owner
   }
   owns(topic: string) {
     const row = this.records.get(topic)
@@ -449,6 +452,17 @@ export class GameRecoveryCoordinator {
           return result
         } catch (failure) {
           binding.restore(before, true)
+          if (
+            failure !== null &&
+            typeof failure === 'object' &&
+            'message' in failure &&
+            failure.message === 'GAME_TABLE_BUSY'
+          ) {
+            // Another topic won the start. Keep its clock running while we
+            // fetch that table, without treating this as a connection loss.
+            void this.refresh()
+            return 'Outra partida começou nesta call. Volte à central de jogos para entrar nela.'
+          }
           this.error =
             'Não foi possível confirmar a jogada. A mesa foi preservada; aguardando conexão.'
           this.ownTopics.delete(topic)

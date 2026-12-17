@@ -63,7 +63,7 @@ function fixture() {
       return { ...view(next), previousHeartbeatAt }
     }
     if (name === 'save_game_checkpoint') {
-      if (failSave) throw Error('network')
+      if (failSave) throw failSave === true ? Error('network') : failSave
       assert.equal(row.owner, identity)
       assert.equal(row.session, args.p_session)
       assert.equal(row.epoch, args.p_epoch)
@@ -196,6 +196,47 @@ test('a move is durable before publication; peers can recover only their own han
   assert.equal(b.c.records.get(topic).payload, null)
   assert.equal(b.checkpoint.state.gameId, 'hand-1')
   assert.equal(JSON.stringify(b.c.records.get(topic)).includes('AS'), false)
+})
+test('a competing table cancels the start without publishing cards or pausing the room', async () => {
+  const h = fixture()
+  const a = h.client('a')
+  await a.c.refresh()
+  const before = clone(a.checkpoint)
+  h.fail({ message: 'GAME_TABLE_BUSY' })
+  const result = await a.c.transact(topic, () => {
+    a.set({
+      state: { ...a.checkpoint.state, gameId: 'cancelled', revision: 1 },
+      secrets: { a: ['AS'] },
+      authority: { deck: ['2H'] },
+    })
+    return null
+  })
+  assert.match(result, /Outra partida/)
+  assert.deepEqual(a.checkpoint, before)
+  assert.equal(a.c.error, '')
+  assert.equal(a.c.paused(topic), false)
+  assert.deepEqual(h.events, [])
+  h.fail(false)
+  await h.start(a)
+  assert.deepEqual(h.events, ['saved', 'published'])
+})
+test('an expired empty claim after a competing start cannot strand the next game', async () => {
+  const h = fixture()
+  const a = h.client('a')
+  const b = h.client('b')
+  h.fail({ message: 'GAME_TABLE_BUSY' })
+  await h.start(a)
+  h.fail(false)
+  h.peers(['b'])
+  await b.c.refresh()
+  assert.equal(b.c.authority(topic, 'b'), 'a')
+  h.advance(20_001)
+  await b.c.heartbeat()
+  assert.equal(b.c.authority(topic, 'b'), 'b')
+  await h.start(b)
+  assert.equal(b.c.owns(topic), true)
+  assert.equal(b.checkpoint.state.controllerIdentity, 'b')
+  assert.deepEqual(h.events, ['saved', 'published'])
 })
 test('failed persistence rolls back the entire authority and never publishes an unconfirmed move', async () => {
   const h = fixture(),

@@ -1,8 +1,10 @@
+import { useGameAccess } from './GameParticipationContext'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import type { ParticipantMedia } from '../../types'
 import type { useRoomIto } from '../../hooks/useRoomIto'
 import { defaultItoSettings, ITO_TOPIC_MAX_LENGTH, itoNextProgress, itoRequiredVotes, itoRoundTopic, type ItoSettings } from '../../games/itoRules'
 import { Icon } from '../ui/Icon'
+import { GameAvatar } from './GameCamera'
 import { GameError, GameHud, GameLobby, GameModal, NumberCard } from './GameTable'
 import { useGameMotion } from './useGameMotion'
 import './ItoGameStage.css'
@@ -29,8 +31,10 @@ export const ItoGameStage = ({ game, participants, onExit, onOpenGameHub }: ItoG
   const [railScroll, setRailScroll] = useState({ left: false, right: false })
   const orderRailRef = useRef<HTMLDivElement>(null)
   const { state } = game
-  const myIdentity = participants.find((person) => person.isLocal)?.id ?? ''
-  const ownCards = state.cards.filter((card) => card.ownerIdentity === myIdentity)
+  const { participating, canManage, canStart: allowedStart } = useGameAccess()
+  const isParticipating = participating && game.isParticipating
+  const myIdentity = participating ? participants.find((person) => person.isLocal)?.id ?? '' : ''
+  const ownCards = isParticipating ? state.cards.filter((card) => card.ownerIdentity === myIdentity) : []
   const activeCard = ownCards.find((card) => card.id === selectedCardId) ?? ownCards.find((card) => !card.clue) ?? ownCards[0]
   const activeValue = game.localCards.find((card) => card.cardId === activeCard?.id)?.value
   const draft = activeCard ? drafts[activeCard.id] ?? activeCard.clue : ''
@@ -50,7 +54,7 @@ export const ItoGameStage = ({ game, participants, onExit, onOpenGameHub }: ItoG
         : state.settings.lossRule === 'reset' ? 'Na próxima rodada, todo mundo volta a uma carta.'
           : state.extraCards > 0 ? `${nextRecipient?.name ?? 'Uma pessoa'} terá uma carta a menos.` : 'Todo mundo continua com uma carta.'
   const effectiveSettings = state.phase === 'lobby' ? settings : state.settings
-  const canStart = game.participantCount >= 2 && game.participantCount <= 8
+  const canStart = allowedStart && game.participantCount >= 2 && game.participantCount <= 8
 
   useEffect(() => { setDrafts({}); setSelectedCardId(''); setPlacementCardId(''); setTopicDraft(''); setModal(null) }, [state.gameId])
   useEffect(() => {
@@ -77,13 +81,13 @@ export const ItoGameStage = ({ game, participants, onExit, onOpenGameHub }: ItoG
   const start = () => canStart && game.start(settings, topicDraft)
   const nextRound = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!game.isParticipating) return
+    if (!isParticipating || (state.campaignWon && !canStart)) return
     if (state.campaignWon) game.start(state.settings, topicDraft)
     else game.nextRound(topicDraft)
   }
 
   return <section aria-label="Jogo ITO" className={`ito-stage ${state.phase === 'lobby' ? 'ito-stage--lobby' : 'game-match'}`} data-phase={state.phase} ref={motionRef}>
-    <GameHud onExit={onExit} onOpenGameHub={onOpenGameHub} subtitle={state.phase === 'lobby' ? 'Uma ordem, várias intuições' : `Rodada ${state.roundNumber}`} title="ITO"><button aria-label="Regras do ITO" className="game-icon-button" onClick={() => setModal('rules')} type="button">?</button></GameHud>
+    <GameHud onEnd={game.state.phase !== 'lobby' && canManage ? () => setModal('end') : undefined} onExit={onExit} onOpenGameHub={onOpenGameHub} subtitle={state.phase === 'lobby' ? 'Uma ordem, várias intuições' : `Rodada ${state.roundNumber}`} title="ITO"><button aria-label="Regras do ITO" className="game-icon-button" onClick={() => setModal('rules')} type="button">?</button></GameHud>
     <GameError error={game.error} onClose={game.clearError} />
     {state.phase === 'lobby' ? <GameLobby art={<><NumberCard value={8} /><NumberCard value={92} /></>} description="Escolham um tema, deem suas dicas e encontrem a ordem juntos. Sem contar o número." disabled={!canStart} eyebrow="2–8 JOGADORES · INTUIÇÃO" note={`${voteLabels[settings.revealRule]} para revelar · Meta: ${settings.targetCards} cartas por pessoa`} onRules={() => setModal('rules')} onSettings={() => setModal('settings')} onStart={start} participants={participants} title="ITO">
       <form onSubmit={(event) => { event.preventDefault(); start() }}><TopicField id="ito-topic" onChange={setTopicDraft} value={topicDraft} /></form>
@@ -98,10 +102,10 @@ export const ItoGameStage = ({ game, participants, onExit, onOpenGameHub }: ItoG
         </header>
         <div aria-label="Pessoas na mesa" className="ito-players">{state.players.map((player) => {
           const ready = state.cards.filter((card) => card.ownerIdentity === player.identity && card.clue).length
-          const avatar = participants.find((person) => person.id === player.identity)?.avatarDataUrl
+          const media = participants.find((person) => person.id === player.identity)
           const voted = state.revealVotes.includes(player.identity)
           return <div aria-label={`${player.name}, ${ready} de ${player.cardCount} dicas${voted ? ', aprovou a ordem' : ''}`} className={`ito-player ${voted ? 'has-voted' : ''}`} key={player.identity} title={player.name}>
-            <span className="ito-player__avatar">{avatar ? <img alt="" src={avatar} /> : player.name.slice(0, 1).toUpperCase()}</span><strong>{player.name}</strong><small>{voted ? '✓' : `${ready}/${player.cardCount}`}</small>
+            <span className="ito-player__avatar"><GameAvatar person={media} name={player.name} /></span><strong>{player.name}</strong><small>{voted ? '✓' : `${ready}/${player.cardCount}`}</small>
           </div>
         })}</div>
         <div className="ito-order-table" style={{ '--ito-card-count': state.cards.length } as CSSProperties}>
@@ -117,28 +121,28 @@ export const ItoGameStage = ({ game, participants, onExit, onOpenGameHub }: ItoG
             return <div className={`ito-slot ${card ? 'is-filled' : ''} ${selected ? 'is-selected' : ''}`} data-ito-slot={index + 1} key={index}>
               <small className="ito-slot__label">{index + 1}º ESPAÇO</small>
               {card ? <article className="ito-clue-token" data-game-card={`ito-table-${card.id}`} data-game-revealed={state.phase === 'revealed'} data-ito-card={card.id}>
-                <button aria-label={`Selecionar dica de ${label}: ${card.clue}`} aria-pressed={selected} className={`ito-clue-face ${state.phase === 'revealed' ? 'is-revealed' : ''}`} disabled={!game.isParticipating || state.phase === 'revealed'} onClick={() => setPlacementCardId(selected ? '' : card.id)} type="button">
+                <button aria-label={`Selecionar dica de ${label}: ${card.clue}`} aria-pressed={selected} className={`ito-clue-face ${state.phase === 'revealed' ? 'is-revealed' : ''}`} disabled={!isParticipating || state.phase === 'revealed'} onClick={() => setPlacementCardId(selected ? '' : card.id)} type="button">
                   <b className="ito-clue-face__number">{state.phase === 'revealed' ? state.numbers?.[card.id] ?? '—' : '?'}</b><span className="ito-clue-face__clue">{card.clue}</span><strong>{label}</strong>
                 </button>
-              </article> : <button aria-label={`Colocar carta no espaço ${index + 1}`} className="ito-slot__empty" disabled={!game.isParticipating || !placementCard} onClick={() => place(index)} type="button"><Icon name="plus" /><span>{placementCard ? 'Colocar aqui' : 'Espaço livre'}</span></button>}
-              {card && state.phase !== 'revealed' && <div className="ito-clue-controls">{placementCard && !selected ? <button aria-label={`Trocar carta do espaço ${index + 1} pela dica selecionada`} className="game-action ito-swap" disabled={!game.isParticipating} onClick={() => place(index)} type="button">Colocar aqui</button> : <><button aria-label={`Mover ${label} para a esquerda`} className="game-action" disabled={!game.isParticipating || index === 0} onClick={() => game.moveCard(card.id, -1)} type="button">←</button><button aria-label={`Mover ${label} para a direita`} className="game-action" disabled={!game.isParticipating || index === state.order.length - 1} onClick={() => game.moveCard(card.id, 1)} type="button">→</button></>}</div>}
+              </article> : <button aria-label={`Colocar carta no espaço ${index + 1}`} className="ito-slot__empty" disabled={!isParticipating || !placementCard} onClick={() => place(index)} type="button"><Icon name="plus" /><span>{placementCard ? 'Colocar aqui' : 'Espaço livre'}</span></button>}
+              {card && state.phase !== 'revealed' && <div className="ito-clue-controls">{placementCard && !selected ? <button aria-label={`Trocar carta do espaço ${index + 1} pela dica selecionada`} className="game-action ito-swap" disabled={!isParticipating} onClick={() => place(index)} type="button">Colocar aqui</button> : <><button aria-label={`Mover ${label} para a esquerda`} className="game-action" disabled={!isParticipating || index === 0} onClick={() => game.moveCard(card.id, -1)} type="button">←</button><button aria-label={`Mover ${label} para a direita`} className="game-action" disabled={!isParticipating || index === state.order.length - 1} onClick={() => game.moveCard(card.id, 1)} type="button">→</button></>}</div>}
             </div>
           })}</div>
           <div className="ito-table-pan"><button aria-label="Mostrar espaços anteriores" className="game-action" disabled={!railScroll.left} onClick={() => orderRailRef.current?.scrollBy({ left: -orderRailRef.current.clientWidth * .8, behavior: 'smooth' })} type="button">←</button><span>{railScroll.left || railScroll.right ? 'Deslize para ver todos os espaços' : 'Da esquerda para a direita'}</span><button aria-label="Mostrar próximos espaços" className="game-action" disabled={!railScroll.right} onClick={() => orderRailRef.current?.scrollBy({ left: orderRailRef.current.clientWidth * .8, behavior: 'smooth' })} type="button">→</button></div>
         </div>
-        <div aria-label="Dicas aguardando posição" className="ito-unplaced">{unplacedCards.length > 0 ? <><small>PARA COLOCAR</small>{unplacedCards.map((card) => <button aria-pressed={placementCard?.id === card.id} className={`game-action ${placementCard?.id === card.id ? 'is-selected' : ''}`} disabled={!game.isParticipating} key={card.id} onClick={() => setPlacementCardId(card.id)} title={card.clue} type="button">{card.clue}</button>)}</> : <small>{state.phase === 'clue' ? 'Cada carta tem seu espaço. Vocês já podem organizar as dicas que chegaram.' : ' '}</small>}</div>
+        <div aria-label="Dicas aguardando posição" className="ito-unplaced">{unplacedCards.length > 0 ? <><small>PARA COLOCAR</small>{unplacedCards.map((card) => <button aria-pressed={placementCard?.id === card.id} className={`game-action ${placementCard?.id === card.id ? 'is-selected' : ''}`} disabled={!isParticipating} key={card.id} onClick={() => setPlacementCardId(card.id)} title={card.clue} type="button">{card.clue}</button>)}</> : <small>{state.phase === 'clue' ? 'Cada carta tem seu espaço. Vocês já podem organizar as dicas que chegaram.' : ' '}</small>}</div>
       </div>
       <div className="ito-private-zone">
-        <div className="ito-private-hand" aria-label="Suas cartas privadas"><small>{game.isParticipating ? 'SUA MÃO · SÓ VOCÊ VÊ' : 'ESPECTADOR'}</small><div className="ito-private-hand__rail">{ownCards.map((card, index) => {
+        <div className="ito-private-hand" aria-label="Suas cartas privadas"><small>{isParticipating ? 'SUA MÃO · SÓ VOCÊ VÊ' : 'ESPECTADOR'}</small><div className="ito-private-hand__rail">{ownCards.map((card, index) => {
           const value = game.localCards.find((item) => item.cardId === card.id)?.value
           return <button aria-label={`Selecionar sua carta ${index + 1}${value === undefined ? ', aguardando número' : `, número ${value}`}${card.clue ? ', dica enviada' : ''}`} aria-pressed={activeCard?.id === card.id} className={`ito-private-card ${activeCard?.id === card.id ? 'is-selected' : ''}`} data-game-card={`ito-private-${card.id}`} key={card.id} onClick={() => { setSelectedCardId(card.id); if (card.clue) setPlacementCardId(card.id) }} type="button"><NumberCard hidden={value === undefined} value={value ?? '?'} /><span>{state.order.includes(card.id) ? '✓' : card.clue ? '↗' : index + 1}</span></button>
         })}</div></div>
         <div className="ito-private-content">
           {state.phase === 'clue' && activeCard ? <form className="ito-clue-form" onSubmit={submitClue}><label htmlFor="ito-clue">Dica da sua carta {ownCards.length > 1 ? ownCards.findIndex((card) => card.id === activeCard.id) + 1 : ''}</label><div><input autoComplete="off" disabled={activeValue === undefined} id="ito-clue" maxLength={80} onChange={(event) => { const value = event.currentTarget.value; setDrafts((current) => ({ ...current, [activeCard.id]: value })) }} placeholder="Dê uma dica sem falar o número…" value={draft} /><button aria-label={activeCard.clue ? 'Atualizar dica' : 'Enviar dica'} className="game-action game-action--primary" disabled={!draft.trim() || activeValue === undefined} type="submit"><Icon name={activeCard.clue ? 'check' : 'send'} /></button></div><small>{activeCard.clue && !state.order.includes(activeCard.id) ? 'Dica enviada. Escolha um espaço acima para colocar sua carta.' : 'Seu número fica secreto até a votação.'}</small></form>
-            : state.phase === 'order' ? <div className="ito-private-actions"><p>{voteLabels[state.settings.revealRule]} · {state.revealVotes.length}/{requiredVotes} votos</p><button aria-pressed={hasVoted} className={`game-action ${hasVoted ? 'is-selected' : 'game-action--primary'}`} disabled={!game.isParticipating} onClick={() => game.voteReveal(!hasVoted)} type="button"><Icon name={hasVoted ? 'check' : 'eye'} />{hasVoted ? 'Retirar voto' : 'Votar para revelar'}</button><small>Mudar a ordem cancela os votos.</small></div>
-              : state.phase === 'revealed' ? <form className="ito-next-round" onSubmit={nextRound}><TopicField disabled={!game.isParticipating} id="ito-next-topic" next={!state.campaignWon} onChange={setTopicDraft} previous={state.topic} value={topicDraft} /><button className="game-action game-action--primary" disabled={!game.isParticipating} type="submit"><Icon name="play" />{state.campaignWon ? 'Nova partida' : 'Próxima rodada'}</button></form>
+            : state.phase === 'order' ? <div className="ito-private-actions"><p>{voteLabels[state.settings.revealRule]} · {state.revealVotes.length}/{requiredVotes} votos</p><button aria-pressed={hasVoted} className={`game-action ${hasVoted ? 'is-selected' : 'game-action--primary'}`} disabled={!isParticipating} onClick={() => game.voteReveal(!hasVoted)} type="button"><Icon name={hasVoted ? 'check' : 'eye'} />{hasVoted ? 'Retirar voto' : 'Votar para revelar'}</button><small>Mudar a ordem cancela os votos.</small></div>
+              : state.phase === 'revealed' ? <form className="ito-next-round" onSubmit={nextRound}><TopicField disabled={!isParticipating} id="ito-next-topic" next={!state.campaignWon} onChange={setTopicDraft} previous={state.topic} value={topicDraft} /><button className="game-action game-action--primary" disabled={!isParticipating || (state.campaignWon && !canStart)} type="submit"><Icon name="play" />{state.campaignWon ? 'Nova partida' : 'Próxima rodada'}</button></form>
                 : <p className="ito-spectator-note">As dicas aparecem na mesa assim que são enviadas.</p>}
-          <div className="ito-table-tools"><button aria-label="Regras do ITO" className="game-icon-button" onClick={() => setModal('rules')} type="button">?</button><button aria-label="Configurações da partida" className="game-icon-button" onClick={() => setModal('settings')} type="button"><Icon name="controls" /></button><button aria-label="Encerrar partida" className="game-icon-button" onClick={() => setModal('end')} type="button"><Icon name="menu" /></button></div>
+          <div className="ito-table-tools"><button aria-label="Regras do ITO" className="game-icon-button" onClick={() => setModal('rules')} type="button">?</button><button aria-label="Configurações da partida" className="game-icon-button" onClick={() => setModal('settings')} type="button"><Icon name="controls" /></button></div>
         </div>
       </div>
     </>}

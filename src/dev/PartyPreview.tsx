@@ -79,6 +79,10 @@ export const PartyPreview = () => {
       const words = latest.current.slice(1).map((x) => x.impostor.secret.word)
       if (!words.every(Boolean) || new Set(words).size !== 2)
         throw Error('Palavras privadas')
+      latest.current[2]!.impostor.reset()
+      await pause()
+      if (!latest.current[2]!.impostor.error || !latest.current[1]!.impostor.state.gameId)
+        throw Error('Um participante encerrou a partida do organizador')
       latest.current[1]!.impostor.move({ type: 'request-vote' })
       latest.current[2]!.impostor.move({ type: 'request-vote' })
       await pause()
@@ -97,41 +101,76 @@ export const PartyPreview = () => {
         )
       )
         throw Error('Votos')
+      const firstImpostor = latest.current[1]!.impostor
+      firstImpostor.start(defaultImpostorSettings)
+      await pause()
+      firstImpostor.reset()
+      await pause()
+      if (latest.current.some(({ impostor }) =>
+        impostor.state.phase !== 'talk' || impostor.state.gameId === firstImpostor.state.gameId))
+        throw Error('Revanche do Impostor')
+      latest.current[3]!.participation.setPlaying('impostor', false)
+      await pause()
+      if (latest.current[3]!.impostor.secret.word || latest.current[1]!.impostor.state.phase !== 'result')
+        throw Error('Saída do Impostor manteve a palavra privada ou deixou a votação parada')
       latest.current[1]!.impostor.reset()
+      latest.current[3]!.participation.setPlaying('impostor', true)
       a.participation.setPlaying('gartic', false)
       await pause()
+      if (latest.current.some(({ impostor }) => impostor.state.gameId || impostor.secret.word))
+        throw Error('Encerramento do Impostor')
       b.participation.organize('gartic')
       await pause()
-      latest.current[1]!.gartic.start({
-        ...defaultGarticSettings,
-        customWords: 'Kiwi',
+      const customWords = 'Capivara secreta'
+      const settings = { ...defaultGarticSettings, rounds: 1, customWords }
+      latest.current[1]!.gartic.start(settings)
+      await pause()
+      const firstGartic = latest.current[1]!.gartic
+      latest.current[0]!.gartic.reset()
+      await pause()
+      if (!latest.current[0]!.gartic.error || !latest.current[1]!.gartic.state.gameId)
+        throw Error('Um espectador encerrou a partida do organizador')
+      firstGartic.start(settings)
+      await pause()
+      if (!latest.current[1]!.gartic.error || latest.current[1]!.gartic.state.gameId !== firstGartic.state.gameId)
+        throw Error('Iniciar durante uma rodada sobrescreveu a partida')
+      for (let actor = 1; actor <= 3; actor++) {
+        const draw = latest.current[actor]!.gartic
+        if (draw.secret.choices?.[0] !== customWords) throw Error('Escolha privada do desenhista')
+        draw.move({ type: 'choose', word: customWords })
+        await pause()
+        if (latest.current.some(({ gartic }, i) => gartic.secret.word !== (i === actor ? customWords : '')))
+          throw Error('Palavra do desenho vazou')
+        for (const [index, { gartic }] of latest.current.entries())
+          if (index && index !== actor) gartic.move({ type: 'guess', text: customWords })
+        await pause()
+        if (latest.current.some(({ gartic }) => gartic.state.phase !== 'roundEnd'))
+          throw Error('Resultado do desenho')
+        latest.current[actor]!.gartic.move({ type: 'next' })
+        await pause()
+      }
+      if (latest.current.some(({ gartic }) => gartic.state.phase !== 'finished'))
+        throw Error('Placar final do Gartic')
+      latest.current[1]!.gartic.start(settings)
+      await pause()
+      firstGartic.reset()
+      await pause()
+      if (latest.current.some(({ gartic }) =>
+        gartic.state.phase !== 'choosing' || gartic.state.gameId === firstGartic.state.gameId))
+        throw Error('Revanche do Gartic')
+      latest.current[1]!.gartic.reset()
+      await pause()
+      if (latest.current.some(({ gartic }) => gartic.state.gameId || gartic.secret.word || gartic.secret.choices?.length))
+        throw Error('Encerramento do Gartic')
+      const leaked = mesh.packets.some(({ message, directed }) => {
+        if (message.type === 'private') return !directed
+        if (message.type !== 'state') return false
+        const state = message.state as GarticState
+        return (state.phase === 'choosing' || state.phase === 'drawing') && JSON.stringify(state).includes(customWords)
       })
-      await pause()
-      const draw = latest.current[1]!.gartic
-      draw.move({ type: 'choose', word: draw.secret.choices![0]! })
-      await pause()
-      if (
-        latest.current[2]!.gartic.secret.word ||
-        !latest.current[1]!.gartic.secret.word
-      )
-        throw Error('Palavra do desenho vazou')
-      latest.current[2]!.gartic.move({ type: 'guess', text: 'kiwi' })
-      latest.current[3]!.gartic.move({ type: 'guess', text: 'kiwi' })
-      await pause()
-      if (
-        latest.current.some(
-          (x) => (x.gartic.state as GarticState).phase !== 'roundEnd',
-        )
-      )
-        throw Error('Resultado do desenho')
-      const leaked = mesh.packets.some(
-        (p) =>
-          p.message.type === 'state' &&
-          JSON.stringify(p.message).includes('"choices":["Kiwi"]'),
-      )
       if (leaked) throw Error('Segredo em broadcast')
       setResult(
-        'PASS: quatro clientes · optout · palavras privadas · maioria · voto · palpites · resultado · nenhum segredo em broadcast',
+        'PASS · quatro clientes · saída · palavras privadas · maioria · voto · palpites · placar final · revanche · encerramento',
       )
     } catch (e) {
       setResult(`FAIL: ${String(e)}`)

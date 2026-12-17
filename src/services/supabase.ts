@@ -95,6 +95,7 @@ export const loadAccountProfile = async (): Promise<AccountProfile> => {
     avatarDataUrl: data.avatar_data_url || undefined,
     bio: data.bio || undefined,
     appearance: normalizeProfileAppearance({
+      animalIndex: parseInt(data.id.slice(0,8),16)%7,
       nameColor: data.name_color,
       nameFont: data.name_font,
       theme: data.profile_theme,

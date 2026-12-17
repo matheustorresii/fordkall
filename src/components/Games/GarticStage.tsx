@@ -1,9 +1,11 @@
+import { useGameAccess } from './GameParticipationContext'
 import { useEffect, useState } from 'react'
 import { defaultGarticSettings, type GarticState } from '../../games/partyGames'
 import type { PartyGameController } from '../../hooks/useRoomPartyGame'
 import type { RoomSketch } from '../../hooks/useRoomSketch'
 import type { ParticipantMedia } from '../../types'
-import { GameError, GameHud } from './GameTable'
+import { GameCover } from './GameCover'
+import { GameError, GameHud, GameModal, GameRoster } from './GameTable'
 import { SketchCanvas, SketchThumbnail } from './SketchCanvas'
 import { ProfileAvatar } from '../ui/ProfileAvatar'
 import { Icon } from '../ui/Icon'
@@ -27,10 +29,13 @@ export const GarticStage = ({
     [finishError, setFinishError] = useState(''),
     [finishing, setFinishing] = useState(false),
     [now, setNow] = useState(Date.now())
+  const { participating, canManage, canStart, reason } = useGameAccess()
+  const [ending, setEnding] = useState('')
+  const telephoneNeedsPlayer = (settings.mode === 'telephone' && game.participantCount < 3)
   const { archive } = sketch
-  const actor = s.actor === game.identity,
+  const actor = participating && s.actor === game.identity,
     telephone = s.settings.mode === 'telephone',
-    player = s.players.some((p) => p.identity === game.identity),
+    player = participating && s.players.some((p) => p.identity === game.identity),
     seconds = Math.max(0, Math.ceil((s.deadline - now) / 1000))
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 500)
@@ -61,7 +66,7 @@ export const GarticStage = ({
     if (guess.trim() && game.move({ type: 'guess', text: guess })) setGuess('')
   }
   return (
-    <section className="party-stage gartic-stage">
+    <section className="party-stage gartic-stage" key={s.gameId || 'lobby'}>
       <GameHud
         title="Gartic Kiwi"
         subtitle={
@@ -75,7 +80,19 @@ export const GarticStage = ({
         }
         onExit={onExit}
         onOpenGameHub={onOpenGameHub}
+        onEnd={s.gameId && canManage ? () => setEnding(s.gameId) : undefined}
       />
+      {ending && ending === s.gameId && canManage && (
+        <GameModal title="Encerrar Gartic Kiwi?" detail="A mesa fecha para todos. A call continua."
+          onClose={() => setEnding('')}>
+          {game.error && <p role="alert">{game.error}</p>}
+          <div className="game-modal__actions">
+            <button type="button" className="game-action" onClick={() => setEnding('')}>Cancelar</button>
+            <button type="button" className="game-action game-action--danger"
+              onClick={() => { if (game.reset()) setEnding('') }}>Encerrar partida</button>
+          </div>
+        </GameModal>
+      )}
       <GameError
         error={finishError || game.error}
         onClose={() => {
@@ -85,15 +102,14 @@ export const GarticStage = ({
       />
       {!s.gameId ? (
         <div className="party-lobby gartic-lobby">
-          <div className="gartic-emblem">
-            <Icon name="edit" />
-          </div>
+          <GameCover kind="gartic" />
           <span className="party-eyebrow">A MELHOR PIOR ARTE DA SALA</span>
           <h1>
             Rabisca.
             <br />A galera adivinha.
           </h1>
           <p>Um canvas, alguns palpites e zero talento obrigatório.</p>
+          <GameRoster participants={participants} />
           <div className="party-setup">
             <label>
               Modo
@@ -161,11 +177,10 @@ export const GarticStage = ({
                 frase de vocês.
               </small>
             </details>
+            {telephoneNeedsPlayer && <small>O telefone sem fio precisa de 3 pessoas.</small>}
             <button
               className="game-action game-action--primary"
-              disabled={
-                game.participantCount < (settings.mode === 'telephone' ? 3 : 2)
-              }
+              disabled={!canStart || telephoneNeedsPlayer}
               onClick={() => game.start(settings)}
             >
               Começar · {game.participantCount} pessoas
@@ -323,8 +338,10 @@ export const GarticStage = ({
                       </p>
                     )}
                     <button
-                      className="game-action"
-                      onClick={() => game.start(settings)}
+                      className="game-action game-action--primary"
+                      title={reason}
+                      disabled={!canStart}
+                      onClick={() => game.start({ ...s.settings, customWords: settings.customWords })}
                     >
                       Jogar de novo
                     </button>
@@ -434,8 +451,10 @@ export const GarticStage = ({
                 )}
               {telephone && s.phase === 'finished' && (
                 <button
-                  className="game-action"
-                  onClick={() => game.start(settings)}
+                  className="game-action game-action--primary"
+                  disabled={!canStart || game.participantCount < 3}
+                  title={reason || (game.participantCount < 3 ? 'O telefone sem fio precisa de 3 pessoas.' : '')}
+                  onClick={() => game.start({ ...s.settings, customWords: settings.customWords })}
                 >
                   Nova história
                 </button>

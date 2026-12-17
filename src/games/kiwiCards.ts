@@ -1,7 +1,8 @@
 import type { KiwiCard, KiwiCardType } from '../hooks/useRoomExplodingKiwi'
 
 type CardInfo = { title: string; description: string; art: string; color: string; family: string }
-const info = (title: string, description: string, art: string, color = '#b3ce8a', family = 'AÇÃO'): CardInfo => ({ title, description, art: `/assets/exploding-kiwi/${art}.png`, color, family })
+export const kiwiArt = (name: string) => `./assets/exploding-kiwi/${name}.webp`
+const info = (title: string, description: string, art: string, color = '#b3ce8a', family = 'AÇÃO'): CardInfo => ({ title, description, art: kiwiArt(art), color, family })
 export const kiwiCards: Record<KiwiCardType, CardInfo> = {
   'kiwi-burst': info('Kiwi Explosivo', 'Se comprar, você explode. Use uma Folha-Segura para se defender.', 'kiwi-burst', '#f28d69', 'PERIGO'),
   'leaf-helmet': info('Folha-Segura', 'Guarde na mão. Ao comprar um Kiwi Explosivo, use esta carta e esconda o perigo de volta no monte.', 'leaf-helmet', '#b5db83', 'DEFESA'),

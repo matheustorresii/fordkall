@@ -8,7 +8,8 @@ import {
 import { WORD_PAIRS } from '../../games/impostorWords'
 import type { PartyGameController } from '../../hooks/useRoomPartyGame'
 import type { ParticipantMedia } from '../../types'
-import { GameError, GameHud, GameModal } from './GameTable'
+import { GameCover } from './GameCover'
+import { GameError, GameHud, GameModal, GameRoster } from './GameTable'
 import { useGameParticipationUi } from './GameParticipationContext'
 import { ProfileAvatar } from '../ui/ProfileAvatar'
 import { Icon } from '../ui/Icon'
@@ -121,8 +122,8 @@ export const ImpostorStage = ({
   const busy =
     pending?.gameId === s.gameId && pending.phase === s.phase && !game.error
   const blocked =
-    game.participantCount < 3
-      ? 'São necessárias pelo menos 3 pessoas.'
+    game.participantCount < 3 || game.participantCount > 12
+      ? 'O Impostor aceita de 3 a 12 pessoas.'
       : !managing
         ? 'Aguardando quem organiza a mesa.'
         : game.recovery.paused()
@@ -173,17 +174,18 @@ export const ImpostorStage = ({
     />
   )
   return (
-    <section className="party-stage impostor-stage">
+    <section className="party-stage impostor-stage" key={s.gameId || 'lobby'}>
       <GameHud
         title="Impostor"
         subtitle={s.theme || 'Uma palavra. Uma pessoa fora do contexto.'}
         onExit={onExit}
         onOpenGameHub={onOpenGameHub}
+        onEnd={s.gameId && managing ? () => ask('end') : undefined}
       />
       <GameError error={game.error} onClose={game.clearError} />
       {!s.gameId ? (
         <div className="party-lobby">
-          <div className="impostor-emblem">?</div>
+          <GameCover kind="impostor" />
           <span className="party-eyebrow">DESCUBRA QUEM NÃO SABE</span>
           <h1>
             Tem alguém
@@ -194,6 +196,7 @@ export const ImpostorStage = ({
             Deem pistas pela call. Todo mundo recebe uma palavra — menos uma
             pessoa.
           </p>
+          <GameRoster participants={participants} />
           {setup}
         </div>
       ) : (
@@ -342,7 +345,7 @@ export const ImpostorStage = ({
               </p>
             </div>
           )}
-          {managing && (
+          {managing && (s.phase === 'result' || (s.phase === 'vote' && s.voted.length > 0)) && (
             <div
               aria-label="Controles da rodada"
               className="impostor-round-controls"
@@ -365,13 +368,6 @@ export const ImpostorStage = ({
                   Encerrar votação
                 </button>
               )}
-              <button
-                className="game-action"
-                onClick={() => ask('end')}
-                type="button"
-              >
-                Encerrar partida
-              </button>
             </div>
           )}
         </>

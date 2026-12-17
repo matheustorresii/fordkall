@@ -1,3 +1,24 @@
+import type { GameKind } from '../games/gameParticipation'
+export type Activity = GameKind | 'music' | 'watch' | 'voice'
+export type CallAction = Activity | 'share' | 'games'
+export type CallTarget = {
+  action: CallAction
+  senderId?: string
+  name?: string
+  spectate?: boolean
+  microphone?: boolean
+  onShareStarted?: () => Promise<boolean>
+}
+export interface Group {
+  room_code: string
+  owner_id: string
+  name: string
+  cover: number
+  member_ids: string[]
+  live_ids: string[]
+  is_direct: boolean
+  last_message?: string
+}
 import type { ProfileAppearance } from './index'
 
 export interface SocialUser {
@@ -15,6 +36,7 @@ export interface SocialMessage {
   body: string
   createdAt: string
   readAt?: string
+  activity?: Activity
 }
 
 export interface SocialConversation {

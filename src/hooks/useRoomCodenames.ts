@@ -77,6 +77,7 @@ export const useRoomCodenames = (room: Room, participation?: RoomGameParticipati
       try {
         if (command.gameId !== current.gameId) return 'Essa partida já mudou.'
         if (command.type === 'reset') {
+          if (gameStartError('codenames', sender, participation)) return 'Só quem organiza pode encerrar a partida.'
           // Return to team selection; discard the old key, including for former spymasters.
           const lobby = emptyCodenamesState(room.localParticipant.identity)
           lobby.clueMode = current.clueMode

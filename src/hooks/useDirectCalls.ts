@@ -247,14 +247,19 @@ export function useDirectCalls(options: Options) {
     }
   }, [])
   const dial = useCallback(
-    (person: SocialUser) =>
+    (person: SocialUser, leaveBeforeDial?: () => Promise<void>) =>
       run(async () => {
         primeCallSounds()
         const current = optionsRef.current
         if (!current.account || current.connecting) return
+        if (leaveBeforeDial) {
+          await leaveBeforeDial()
+          if (optionsRef.current.account?.id !== current.account.id) return
+        }
+        const inviteRoom = leaveBeforeDial ? null : current.activeRoom || null
         const { data, error: failure } = await supabase.rpc(
           'start_direct_call',
-          { p_recipient: person.id, p_room_code: current.activeRoom || null },
+          { p_recipient: person.id, p_room_code: inviteRoom },
         )
         if (failure) throw failure
         const call = data as DirectCall
@@ -265,7 +270,7 @@ export function useDirectCalls(options: Options) {
         ])
         setPeople((previous) => new Map(previous).set(person.id, person))
         setNow(Date.now())
-        if (current.activeRoom) return
+        if (inviteRoom) return
         createdCall.current = call.id
         if (!(await current.join(call.room_code))) {
           await respond(call, 'cancel')

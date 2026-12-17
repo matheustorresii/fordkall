@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import type { LocalProfile } from '../../types'
-import { BrandMark } from '../ui/BrandMark'
+import { ThemeButton } from '../ui/Theme'
+import { Wordmark } from '../ui/BrandMark'
 import { DesktopUpdateControl } from '../ui/DesktopUpdateControl'
 import { DesktopDownloads } from '../ui/DesktopDownloads'
 import { Icon } from '../ui/Icon'
@@ -109,8 +110,7 @@ export const AuthScreen = ({
       <div className="lobby-grid" aria-hidden="true" />
       <section className="access-panel">
         <header className="access-panel__brand">
-          <BrandMark />
-          <span>Ford Kall</span>
+          <Wordmark /><ThemeButton />
         </header>
 
         <div className="access-card">

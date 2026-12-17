@@ -43,9 +43,10 @@
   font-size: 12px;
   white-space: nowrap;
 }
-@media (max-width: 650px) {
+@media (max-width: 720px) {
   .game-recovery-status {
-    top: 70px;
+    /* Leave the call controls and the game header reachable during a pause. */
+    top: max(112px, calc(101px + env(safe-area-inset-top)));
     gap: 8px;
     padding: 10px 12px;
   }

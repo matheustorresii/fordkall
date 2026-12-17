@@ -39,7 +39,7 @@ type ItoCommand =
   | { type: 'place'; gameId: string; cardId: string; slot: number; sourceSlot: number; targetCardId: string | null; orderVersion: number }
   | { type: 'vote'; gameId: string; approved: boolean; orderVersion: number }
   | { type: 'next-round'; gameId: string; topic: string }
-  | { type: 'reset' }
+  | { type: 'reset'; gameId: string }
 
 const cleanText = (value: unknown, max: number) => typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max) : ''
 const integer = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && Number(value) >= min && Number(value) <= max
@@ -112,7 +112,7 @@ const parsePrivate = (value: unknown): ItoPrivateCard[] | null => {
 const parseCommand = (value: unknown): ItoCommand | null => {
   if (!value || typeof value !== 'object') return null
   const raw = value as Record<string, unknown>
-  if (raw.type === 'reset') return { type: 'reset' }
+  if (raw.type === 'reset' && typeof raw.gameId === 'string') return { type: 'reset', gameId: raw.gameId }
   if (raw.type === 'start') { const settings = readItoSettings(raw.settings); return settings && typeof raw.topic === 'string' ? { type: 'start', settings, topic: itoWrittenTopic(raw.topic) } : null }
   const gameId = cleanText(raw.gameId, 80)
   if (!gameId) return null
@@ -163,7 +163,13 @@ export const useRoomIto = (room: Room, participation?: RoomGameParticipation) =>
       }))
       context.replaceSecrets(gameId, secrets)
     }
-    if (command.type === 'reset') { context.commit((latest) => emptyState(room.localParticipant.identity, latest.revision)); context.replaceSecrets('', {}); return null }
+    if (command.type === 'reset') {
+      if (gameStartError('ito', senderIdentity, participation)) return 'Só quem organiza pode encerrar a partida.'
+      if (command.gameId !== current.gameId) return 'Essa rodada já mudou.'
+      context.commit((latest) => emptyState(room.localParticipant.identity, latest.revision))
+      context.replaceSecrets('', {})
+      return null
+    }
     if (command.type === 'start') {
       const startError = gameStartError('ito', senderIdentity, participation)
       if (startError) return startError
@@ -244,6 +250,6 @@ export const useRoomIto = (room: Room, participation?: RoomGameParticipation) =>
     placeCard: (cardId: string, slot: number) => dispatch({ type: 'place', gameId: state.gameId, cardId, slot, sourceSlot: state.order.indexOf(cardId), targetCardId: state.order[slot] ?? null, orderVersion: state.orderVersion }),
     voteReveal: (approved: boolean) => dispatch({ type: 'vote', gameId: state.gameId, approved, orderVersion: state.orderVersion }),
     nextRound: (topic = '') => dispatch({ type: 'next-round', gameId: state.gameId, topic }),
-    reset: () => dispatch({ type: 'reset' }),
+    reset: () => dispatch({ type: 'reset', gameId: state.gameId }),
   }
 }

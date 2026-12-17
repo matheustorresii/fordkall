@@ -1,3 +1,4 @@
+import { useGameAccess } from './GameParticipationContext'
 import { useEffect, useState, type CSSProperties } from 'react'
 import type { useRoomCoup } from '../../hooks/useRoomCoup'
 import {
@@ -12,7 +13,8 @@ import {
 import type { CoupAction, CoupPlayer, CoupRole, CoupSettings } from '../../games/coup'
 import type { ParticipantMedia } from '../../types'
 import { Icon } from '../ui/Icon'
-import { arrangeSeats, GameError, GameHud, GameModal } from './GameTable'
+import { GameCamera, GameAvatar } from './GameCamera'
+import { arrangeSeats, GameRoster, GameError, GameHud, GameModal } from './GameTable'
 import './CoupStage.css'
 import { useGameMotion } from './useGameMotion'
 import { AnimatedNumber } from './AnimatedNumber'
@@ -91,29 +93,17 @@ const positions: Record<number, Array<[number, number]>> = {
     [89, 66],
   ],
 }
-const initial = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((s) => s[0])
-    .join('')
-    .toUpperCase()
 const Coin = ({ value }: { value: number }) => (
   <span className="coup-coins" aria-label={`${value} moedas`}>
     <i aria-hidden="true" key={value}>◈</i>
     <b><AnimatedNumber value={value} /></b>
   </span>
 )
-const Portrait = ({ player, avatar }: { player: { name: string }; avatar?: string }) => (
-  <span className="coup-portrait">
-    {avatar ? <img alt="" src={avatar} /> : <b>{initial(player.name)}</b>}
-  </span>
-)
-
 export const CoupStage = ({ game, participants, onExit, onOpenGameHub }: Props) => {
-  const { state, hand } = game
-  const localId = participants.find((p) => p.isLocal)?.id ?? ''
+  const { participating, canManage, canStart } = useGameAccess()
+  const { state } = game
+  const hand = participating ? game.hand : []
+  const localId = participating ? participants.find((p) => p.isLocal)?.id ?? '' : ''
   const me = state.players.find((p) => p.identity === localId)
   const seats = arrangeSeats(state.players, localId)
   const [modal, setModal] = useState<'rules' | 'history' | 'settings' | 'end' | null>(null)
@@ -137,6 +127,7 @@ export const CoupStage = ({ game, participants, onExit, onOpenGameHub }: Props) 
     setTargetAction(null)
     setTarget('')
   }, [state.stepId])
+  useEffect(() => setInspect(null), [participating, state.gameId])
   const p = state.pending
   const claimant = p ? (p.claim === 'block' ? p.blocker : p.actor) : ''
   const proofRole = p ? (p.claim === 'block' ? p.blockRole : coupActions[p.action].role) : null
@@ -211,7 +202,6 @@ export const CoupStage = ({ game, participants, onExit, onOpenGameHub }: Props) 
   }
   const seat = (person: CoupPlayer, index: number) => {
     const [x, y] = positions[seats.length]?.[index] ?? [50, 50]
-    const avatar = participants.find((p) => p.id === person.identity)?.avatarDataUrl
     const active = state.current === person.identity && state.phase !== 'finished'
     const responding = state.phase !== 'turn' && coupResponders(state).includes(person.identity)
     return (
@@ -236,7 +226,7 @@ export const CoupStage = ({ game, participants, onExit, onOpenGameHub }: Props) 
             </button>
           ))}
         </span>
-        <Portrait player={person} avatar={avatar} />
+        <span className="coup-portrait"><GameCamera id={person.identity} name={person.name} /></span>
         <Coin value={person.coins} />
         <strong className="coup-seat__name" title={person.name}>
           {person.name}
@@ -261,7 +251,7 @@ export const CoupStage = ({ game, participants, onExit, onOpenGameHub }: Props) 
       className={`game-match coup-stage ${state.phase === 'lobby' ? 'coup-stage--lobby' : ''}`}
       ref={motionRef}
     >
-      <GameHud title="Coup" subtitle="Corte Kiwi" onExit={onExit} onOpenGameHub={onOpenGameHub}>
+      <GameHud onEnd={state.gameId && canManage ? () => setModal('end') : undefined} title="Coup" subtitle="Corte Kiwi" onExit={onExit} onOpenGameHub={onOpenGameHub}>
         <button
           aria-label="Como jogar Coup"
           className="game-icon-button"
@@ -297,18 +287,7 @@ export const CoupStage = ({ game, participants, onExit, onOpenGameHub }: Props) 
               COUP<span>CORTE KIWI</span>
             </h1>
             <p>Duas cartas. Nenhuma obrigação de dizer a verdade.</p>
-            <div className="coup-lobby__people">
-              {participants.slice(0, 6).map((person) => (
-                <span key={person.id} title={person.name}>
-                  {person.avatarDataUrl ? (
-                    <img alt={person.name} src={person.avatarDataUrl} />
-                  ) : (
-                    initial(person.name)
-                  )}
-                </span>
-              ))}
-              <small>{game.participantCount}/6 na mesa</small>
-            </div>
+            <GameRoster participants={participants} />
             <div className="coup-lobby__actions">
               <button className="coup-button" onClick={() => setModal('settings')} type="button">
                 <Icon name="controls" />
@@ -316,7 +295,7 @@ export const CoupStage = ({ game, participants, onExit, onOpenGameHub }: Props) 
               </button>
               <button
                 className="coup-button coup-button--gold"
-                disabled={game.participantCount < 2 || game.participantCount > 6}
+                disabled={!canStart || game.participantCount < 2 || game.participantCount > 6}
                 onClick={() => game.start(settings)}
                 type="button"
               >
@@ -384,7 +363,7 @@ export const CoupStage = ({ game, participants, onExit, onOpenGameHub }: Props) 
                 {state.phase === 'finished' && (
                   <button
                     className="coup-button coup-button--gold"
-                    disabled={game.participantCount < 2 || game.participantCount > 6}
+                    disabled={!canStart || game.participantCount < 2 || game.participantCount > 6}
                     onClick={() => game.start(state.settings)}
                     type="button"
                   >
@@ -442,9 +421,6 @@ export const CoupStage = ({ game, participants, onExit, onOpenGameHub }: Props) 
                           ? 'Acompanhe a mesa'
                           : 'Você está assistindo'}
                 </strong>
-                <button onClick={() => setModal('end')} type="button">
-                  Encerrar mesa
-                </button>
               </header>
               {myTurn ? (
                 <div className="coup-actions">
@@ -554,7 +530,7 @@ export const CoupStage = ({ game, participants, onExit, onOpenGameHub }: Props) 
         </>
       )}
 
-      {targetAction && (
+      {myTurn && targetAction && (
         <GameModal
           title={`${coupActions[targetAction].name}: escolha o alvo`}
           detail={coupActions[targetAction].detail}
@@ -572,10 +548,9 @@ export const CoupStage = ({ game, participants, onExit, onOpenGameHub }: Props) 
                   onClick={() => setTarget(person.identity)}
                   type="button"
                 >
-                  <Portrait
-                    player={person}
-                    avatar={participants.find((p) => p.id === person.identity)?.avatarDataUrl}
-                  />
+                  <span className="coup-portrait">
+                    <GameAvatar name={person.name} person={participants.find(p => p.id === person.identity)} />
+                  </span>
                   <strong>{person.name}</strong>
                   <small>{person.influence} influências</small>
                   <Coin value={person.coins} />
@@ -815,8 +790,7 @@ export const CoupStage = ({ game, participants, onExit, onOpenGameHub }: Props) 
             <button
               className="coup-button coup-button--danger"
               onClick={() => {
-                game.reset()
-                setModal(null)
+                if (game.reset()) setModal(null)
               }}
               type="button"
             >
